@@ -35,6 +35,11 @@ namespace User.TeamPace
         private bool _overlayFailed, _memoryFailed;
         private bool _lapInvalid;   // LMU flagged the lap under way as invalid
 
+        static TeamPacePlugin()
+        {
+            EmbeddedLiteDb.Hook();   // before anything touches LiteDB
+        }
+
         public TeamPacePlugin()
         {
             AllRecords = new List<BestLapRecord>();

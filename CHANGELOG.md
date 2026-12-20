@@ -3,6 +3,14 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.8.1
+
+- **Compatible avec la nouvelle version de SimHub.** La mise à jour de SimHub de décembre 2026
+  empêchait TeamPace de démarrer (erreur « Could not load file or assembly LiteDB 4.1.4 »).
+  TeamPace embarque maintenant sa propre copie de cette bibliothèque : il fonctionne avec la
+  nouvelle version de SimHub comme avec l'ancienne, et vos données ne changent pas de format.
+  Rien à faire de votre côté, que votre SimHub soit à jour ou non.
+
 ## 4.8.0
 
 - **Cardio avec la montre Da Fit.** Avec le plugin SimHub Montre Da Fit, TeamPace enregistre votre

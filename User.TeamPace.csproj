@@ -37,7 +37,7 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="LiteDB">
-      <HintPath>$(SIMHUB_INSTALL_PATH)LiteDB.dll</HintPath>
+      <HintPath>lib\LiteDB.4.1.4.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Newtonsoft.Json">
@@ -120,6 +120,10 @@
     <Compile Include="LmuMemory.cs" />
     <Compile Include="HeartRate.cs" />
     <Compile Include="HeartView.cs" />
+    <Compile Include="EmbeddedLiteDb.cs" />
+    <EmbeddedResource Include="lib\LiteDB.4.1.4.dll">
+      <LogicalName>User.TeamPace.LiteDB.4.1.4.dll</LogicalName>
+    </EmbeddedResource>
     <Compile Include="StrategyView.cs" />
     <Compile Include="StrategyReview.cs" />
     <Compile Include="RaceReviewView.cs" />
