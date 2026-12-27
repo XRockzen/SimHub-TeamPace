@@ -165,6 +165,8 @@ namespace User.TeamPace
             CmbAddDriver.ItemsSource = choices;
             CmbAddDriver.SelectedIndex = 0;
             CmbAddDriver.IsEnabled = choices.Count > 1 && SelectedKeys.Count < DriverView.MaxDrivers;
+            // Everyone is already there: nothing to choose (alone, it stays to show that it exists)
+            CmbAddDriver.Visibility = CmbAddDriver.IsEnabled || available.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
             _populatingDrivers = false;
         }
 
@@ -379,7 +381,6 @@ namespace User.TeamPace
             SetTabActive(BtnTabStrategy, rootScreen == Screen.Strategy);
             SetTabActive(BtnTabOverlay,  rootScreen == Screen.Overlay);
 
-            ClassFilterBar.Visibility     = _state.Screen == Screen.Career ? Visibility.Visible : Visibility.Collapsed;
             CircuitTabs.Visibility        = _state.Screen == Screen.Circuit ? Visibility.Visible : Visibility.Collapsed;
             AnalysisTabs.Visibility       = Visibility.Collapsed;
             BtnChart.Visibility           = _state.Screen == Screen.Circuit && _state.Tab == CircuitTab.Progress ? Visibility.Visible : Visibility.Collapsed;
@@ -453,48 +454,6 @@ namespace User.TeamPace
             _career = new CareerFaceView(_drivers, _activeClasses);
             _career.CircuitOpened += (circuit, label, raw) => OpenCircuit(circuit, label, raw, CircuitTab.Progress, true);
             Fill(_career);
-            PopulateClassFilter(_career.ClassSamples());
-        }
-
-        private void PopulateClassFilter(List<LmuCircuitBestRow> seen)
-        {
-            ClassFilterBar.Children.Clear();
-            var labels = new HashSet<string>();
-            foreach (var r in seen) labels.Add(r.CarClassLabel);
-            _activeClasses.IntersectWith(labels);
-
-            if (seen.Count <= 1) return;
-            ClassFilterBar.Children.Add(new TextBlock { Text = "Catégories :", FontSize = 11.5, Opacity = 0.6,
-                                                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 4) });
-            foreach (var r in seen)
-            {
-                var label = r.CarClassLabel;
-                var tag = new Border
-                {
-                    CornerRadius = new CornerRadius(3), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 5, 4),
-                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(r.CarClassBg)),
-                    BorderBrush = r.CarClassThick == "1"
-                        ? (Brush)new SolidColorBrush((Color)ColorConverter.ConvertFromString(r.CarClassBorder))
-                        : Brushes.Transparent,
-                    BorderThickness = r.CarClassThick == "1" ? new Thickness(1) : new Thickness(0),
-                    Cursor = Cursors.Hand, ToolTip = "Afficher ou masquer cette catégorie",
-                    Opacity = _activeClasses.Count == 0 || _activeClasses.Contains(label) ? 1.0 : 0.28,
-                    Child = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
-                };
-                tag.MouseLeftButtonDown += (s, e) =>
-                {
-                    if (!_activeClasses.Remove(label)) _activeClasses.Add(label);
-                    foreach (UIElement child in ClassFilterBar.Children)
-                    {
-                        var b = child as Border;
-                        if (b == null) continue;
-                        var l = ((TextBlock)b.Child).Text;
-                        b.Opacity = _activeClasses.Count == 0 || _activeClasses.Contains(l) ? 1.0 : 0.28;
-                    }
-                    if (_career != null) _career.ApplyClassFilter();
-                };
-                ClassFilterBar.Children.Add(tag);
-            }
         }
 
         // ─── History ──────────────────────────────────────────────────────────
@@ -858,11 +817,11 @@ namespace User.TeamPace
             switch (_state.Screen)
             {
                 case Screen.Career:
-                    return "Une ligne par circuit et catégorie : le record de chaque pilote ; le plus rapide en vert (★), l'écart des autres en rouge. Les étiquettes de catégorie filtrent le tableau.\n" +
-                           "Clic : le circuit ressort dans l'activité. Double-clic : la page du circuit (progression, télémétrie, plan de travail).";
+                    return "Records : une ligne par circuit et catégorie, avec le record de chaque pilote ; le plus rapide en vert (★), l'écart des autres en rouge. Les étiquettes de catégorie filtrent le tableau. Double-clic : la page du circuit (progression, télémétrie, plan de travail).\n" +
+                           "Bilan et activité : les chiffres clés de chaque pilote, puis ses heures de roulage semaine après semaine. Un clic sur une ligne des records fait aussi ressortir ce circuit dans l'activité.";
                 case Screen.History:
-                    return "Une ligne par session, groupées par jour. Une session courue par plusieurs pilotes n'occupe qu'une ligne, avec le résultat de chacun. Mode : hors ligne, en ligne (seul dans la voiture) ou équipage (voiture partagée).\n" +
-                           "Double-clic : l'analyse de la session. Les sessions sans tour chronométré sont masquées.";
+                    return "Une ligne par session, groupées par jour. Une session courue par plusieurs pilotes n'occupe qu'une ligne, avec le résultat de chacun. Équipage : la voiture était partagée.\n" +
+                           "Double-clic : l'analyse de la session. Les filtres sont à gauche ; les sessions sans tour chronométré sont masquées.";
                 case Screen.Strategy:
                     return "À gauche, le plan de l'équipe à ouvrir ou à enregistrer, puis quoi régler. Course : le circuit, la durée, les règles et les pilotes. Déroulé : glissez un arrêt (carré jaune) pour le déplacer, un pilote sur un relais pour qu'il le prenne ; l'arrêt choisi se règle juste dessous.\n" +
                            "Données mesurées : une valeur saisie passe en jaune ; effacez-la pour revenir à la mesure. Analyse de course : une course réelle face au plan, puis toutes les voitures.";

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -106,6 +108,37 @@ namespace User.TeamPace
         }
 
         public static UIElement MenuLine() { return new Border { Height = 1, Background = HeaderBg, Margin = new Thickness(12, 8, 12, 8) }; }
+
+        public static TextBlock MenuLabel(string text)
+        {
+            var t = T(text, 12, Muted);
+            t.Margin = new Thickness(12, 4, 0, 6);
+            return t;
+        }
+
+        /// <summary>Clickable tags of the menu: { key, text, colour, tooltip }. None lit = everything is shown.</summary>
+        public static void MenuTags(Panel menu, IEnumerable<string[]> tags, HashSet<string> chosen, Action changed)
+        {
+            var wrap = new WrapPanel { Margin = new Thickness(12, 0, 0, 8) };
+            Action refresh = () =>
+            {
+                foreach (Border b in wrap.Children) b.Opacity = chosen.Count == 0 || chosen.Contains((string)b.Tag) ? 1 : 0.3;
+            };
+            foreach (var tag in tags)
+            {
+                var key = tag[0];
+                var b = Badge(tag[1], tag[2], 11.5);
+                b.Tag = key;
+                b.Padding = new Thickness(9, 3, 9, 3);
+                b.Margin = new Thickness(0, 0, 5, 5);
+                b.Cursor = Cursors.Hand;
+                b.ToolTip = tag[3];
+                b.MouseLeftButtonDown += (s, e) => { if (!chosen.Remove(key)) chosen.Add(key); refresh(); changed(); };
+                wrap.Children.Add(b);
+            }
+            refresh();
+            menu.Children.Add(wrap);
+        }
 
         /// <summary>The title of a panel, one line about it, and what goes at its right end.</summary>
         public static UIElement PanelTitle(string title, string subtitle, UIElement end)

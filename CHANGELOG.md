@@ -3,6 +3,24 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.11.0
+
+- **Carrière réorganisée**, dans le même style que Stratégie et Overlay : un menu à gauche, une seule
+  page à droite.
+  - **Records** : le tableau va à l'essentiel. La date et la colonne « Écart », qui répétait l'écart
+    déjà écrit à côté du chrono, ont disparu ; la date se lit au survol du chrono.
+  - **Bilan et activité** : les chiffres clés dans un tableau, une ligne par pilote, puis les heures
+    par semaine, avec une liste pour faire ressortir un circuit.
+- **Prêt pour trois ou quatre pilotes** : quand la place manque, le tableau masque d'abord les
+  informations secondaires ; les chronos et les écarts restent toujours visibles.
+- **Historique dans le même style** : tous les filtres sont rangés dans le menu de gauche, avec un
+  bouton pour les effacer. On peut choisir plusieurs catégories à la fois.
+- **Noms de circuits plus courts** dans ces tableaux : « Bahrain International Circuit · Outer » au
+  lieu de répéter deux fois le nom.
+- **Barre du haut** : la liste « Ajouter un pilote » disparaît quand toute l'équipe est affichée, et
+  les messages de mise à jour ne poussent plus les pilotes.
+- **Corrigé** : dans l'Historique, l'en-tête du tableau était décalé par rapport aux lignes.
+
 ## 4.10.0
 
 - **Overlays redessinés.** Tout se lit d'un coup d'œil : un grand chiffre par page, plus aucun petit

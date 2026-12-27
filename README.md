@@ -127,8 +127,8 @@ La synchronisation démarre aussitôt. Le dossier choisi s'affiche dans les **�
 
 ### Se déplacer dans TeamPace
 
-Trois onglets en haut : **Carrière** (point de départ), **Historique** (toutes les sessions) et
-**Stratégie** (préparer une course d'endurance et la comparer à ce qui s'est passé). En dessous :
+Quatre onglets en haut : **Carrière** (point de départ), **Historique** (toutes les sessions),
+**Stratégie** (préparer une course d'endurance et la comparer à ce qui s'est passé) et **Overlay**. En dessous :
 
 - un double-clic sur un circuit de la Carrière ouvre sa **page circuit** : *Progression*,
   *Télémétrie* et *Plan de travail* ;
@@ -152,24 +152,28 @@ vous ne pouvez rien modifier chez eux, et eux rien chez vous.
 
 ![Carrière face à face](docs/images/01-carriere-comparaison.png)
 
-Les chiffres clés de chaque pilote côte à côte (roulage en heures), puis **une ligne par circuit et catégorie** avec le
-record de chaque pilote sur la même ligne : un bloc teinté à sa couleur par pilote (record, voiture,
-date, temps roulé). Le plus rapide est en vert (★), l'écart des autres en rouge ; la colonne
-**Écart** indique qui mène et de combien. Les étiquettes de catégorie filtrent le tableau.
+Un menu à gauche, deux pages :
 
-![Un circuit sélectionné](docs/images/09-carriere-focus.png)
+- **Records** : **une ligne par circuit et catégorie**, avec le record de chaque pilote, sa voiture et
+  son temps de roulage. Le plus rapide est en vert (★), l'écart des autres en rouge. À côté de chaque
+  nom, le nombre de records détenus. Les étiquettes de catégorie, dans le menu, filtrent le tableau.
+  Un **double-clic** ouvre la page du circuit. La date du record se lit au survol du chrono.
+- **Bilan et activité** : les chiffres clés, une ligne par pilote, puis les heures de roulage semaine
+  après semaine.
 
-Un **clic** sur une ligne fait ressortir ce circuit dans l'activité de chaque pilote (heures par
-semaine, une couleur par circuit) ; à l'inverse, un clic sur une barre de l'activité sélectionne sa
-ligne. Un **double-clic** ouvre la page du circuit ; pour changer de circuit, on revient à la Carrière.
+À trois ou quatre pilotes, ou dans une fenêtre étroite, le tableau se resserre : le roulage disparaît
+en premier, puis la voiture. Les chronos et les écarts restent toujours visibles.
 
-**Choisir la période de l'activité** : sous le graphique du dernier pilote, deux poignées bornent
-la période affichée. Tirez celle de gauche vers la droite pour ne garder que les derniers mois, faites glisser
-la barre entre les deux pour décaler la période, double-cliquez sur la barre pour revoir tout
-l'historique. Tous les pilotes suivent la même période, avec une échelle commune qui s'adapte à
-elle.
+![Trois pilotes](docs/images/09-carriere-focus.png)
 
-![La période de l'activité](docs/images/19-activite-periode.png)
+**L'activité** : une couleur par circuit. Un clic sur une barre, ou la liste en haut à droite, fait
+ressortir un circuit chez tous les pilotes ; un clic sur une ligne des Records aussi. Sous le dernier
+graphique, deux poignées bornent la période affichée : tirez celle de gauche vers la droite pour ne
+garder que les derniers mois, faites glisser la barre entre les deux pour décaler la période,
+double-cliquez dessus pour revoir tout l'historique. Tous les pilotes suivent la même période, avec
+une échelle commune qui s'adapte à elle.
+
+![Bilan et activité, un circuit choisi](docs/images/19-activite-periode.png)
 
 ### Page circuit : progression
 
@@ -187,12 +191,13 @@ par pilote, **plus c'est bas, plus c'est rapide** (★ = record, anneau doré = 
 ![Historique, une ligne par session](docs/images/06-historique-sessions-communes.png)
 
 Une ligne par session, groupées par jour. Une session courue par plusieurs pilotes affichés n'occupe
-qu'**une ligne** (fond doré), avec le résultat de chacun dans son bloc et l'écart au milieu. Filtres :
-étiquettes cliquables de **type** (courses, qualifs, essais) et de **mode** (*hors ligne*, *en
-ligne* seul dans la voiture, *équipage* en ligne avec la voiture partagée, repéré sur chaque ligne),
-puis catégorie, circuit et **⇄ Communes uniquement** ; le
-menu **⋯** garde les filtres rares (simulation complète). Les sessions
-sans aucun tour chronométré sont masquées (un lien les réaffiche). Double-clic : l'analyse.
+qu'**une ligne** (fond doré), avec le résultat de chacun : le plus rapide en vert (★), l'écart des
+autres en rouge. **Équipage** signale une voiture partagée. Double-clic : l'analyse.
+
+Les filtres sont dans le menu de gauche : circuit, **type** (courses, qualifs, essais), **mode** (*en
+ligne* seul dans la voiture, *équipage*, *hors ligne*) et catégorie, puis trois interrupteurs :
+sessions communes, simulation complète, et sessions vides (sans aucun tour chronométré, masquées
+d'office). **Effacer les filtres** remet tout.
 
 ### Analyse d'une session : tours
 

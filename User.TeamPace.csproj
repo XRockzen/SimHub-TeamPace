@@ -102,6 +102,7 @@
     <Compile Include="TrackModel.cs" />
     <Compile Include="TrackMap.cs" />
     <Compile Include="UiKit.cs" />
+    <Compile Include="DriverTable.cs" />
     <Compile Include="CareerFaceView.cs" />
     <Compile Include="HistoryView.cs" />
     <Compile Include="NotificationService.cs" />
