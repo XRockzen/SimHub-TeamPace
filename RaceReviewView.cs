@@ -22,6 +22,7 @@ namespace User.TeamPace
         private readonly List<DriverView> _drivers;
         private readonly StrategyPlan _plan;
         private bool _energy = true;
+        private static string _page;   // kept from one race to the next
 
         /// <summary>The team's plan for a circuit and category: the most recently saved one.</summary>
         public static StrategyPlan PlanFor(string circuit, string classLabel)
@@ -100,24 +101,44 @@ namespace User.TeamPace
                 Children.Add(Ui.T("Les données de toutes les voitures manquent pour cette course : « ⟳ Tout mettre à jour ».", 13, Ui.Muted));
                 return;
             }
-            if (review != null)
+            if (review == null) { Children.Add(new RaceFieldView(field)); return; }
+
+            // One subject at a time; each page is built when it is first opened
+            var names = sim != null ? new[] { "Bilan", "Arrêt par arrêt", "Toutes les voitures" } : new[] { "Bilan", "Toutes les voitures" };
+            if (!names.Contains(_page)) _page = names[0];
+            var tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 12) };
+            var body = new ContentControl { Focusable = false };
+            var pages = new Dictionary<string, UIElement>();
+            Action<string> open = name =>
             {
-                Children.Add(Kpis(sim, review));
-                Children.Add(PlannedVsReal(sim, review));
-                if (sim != null)
-                {
-                    var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.4, GridUnitType.Star) });
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    row.Children.Add(StopsReview(review, sim.FirstStop));
-                    var verdict = Verdict(sim, review);
-                    Grid.SetColumn(verdict, 2);
-                    row.Children.Add(verdict);
-                    Children.Add(row);
-                }
+                _page = name;
+                UIElement page;
+                if (!pages.TryGetValue(name, out page))
+                    pages[name] = page = name == "Bilan" ? Summary(sim, review) : name == "Arrêt par arrêt" ? StopsReview(review, sim.FirstStop) : new RaceFieldView(field);
+                body.Content = page;
+            };
+            for (int k = 0; k < names.Length; k++)
+            {
+                var name = names[k];
+                var text = Ui.T(name, 13.5, Ui.Text, FontWeights.SemiBold);
+                text.HorizontalAlignment = HorizontalAlignment.Center;
+                var tab = new RadioButton { Content = text, GroupName = "RaceReviewPages", IsChecked = name == _page, Margin = new Thickness(k == 0 ? 0 : 3, 0, k == names.Length - 1 ? 0 : 3, 0) };
+                tab.SetResourceReference(StyleProperty, "PageTab");
+                tab.Checked += (s, e) => open(name);
+                tabs.Children.Add(tab);
             }
-            Children.Add(new RaceFieldView(field));
+            Children.Add(tabs);
+            Children.Add(body);
+            open(_page);
+        }
+
+        private UIElement Summary(StrategyEngine.Simulation sim, StrategyReview review)
+        {
+            var p = new StackPanel();
+            p.Children.Add(Kpis(sim, review));
+            p.Children.Add(PlannedVsReal(sim, review));
+            if (sim != null) p.Children.Add(Verdict(sim, review));
+            return p;
         }
 
         // ─── Key figures ──────────────────────────────────────────────────────
@@ -357,7 +378,7 @@ namespace User.TeamPace
         private string Clock(double raceSec)
         {
             TimeSpan start;
-            if (_plan != null && !string.IsNullOrEmpty(_plan.StartClock) && TimeSpan.TryParse(_plan.StartClock, Inv, out start))
+            if (_plan != null && StrategyPlan.TryClock(_plan.StartClock, out start))
                 return (start + TimeSpan.FromSeconds(raceSec)).ToString(@"hh\:mm");
             var t = TimeSpan.FromSeconds(Math.Max(0, raceSec));
             return string.Format("{0}h{1:00}", (int)t.TotalHours, t.Minutes);

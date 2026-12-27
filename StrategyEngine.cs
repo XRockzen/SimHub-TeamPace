@@ -38,6 +38,17 @@ namespace User.TeamPace
 
         public const double Full = 9999;
 
+        /// <summary>A start time as typed: "20:00", "20h30", "20h" or "20".</summary>
+        public static bool TryClock(string text, out TimeSpan start)
+        {
+            start = TimeSpan.Zero;
+            var p = (text ?? "").Trim().ToLowerInvariant().Replace('h', ':').TrimEnd(':').Split(':');
+            int h, m = 0;
+            if (p.Length > 2 || !int.TryParse(p[0], out h) || (p.Length == 2 && !int.TryParse(p[1], out m)) || h < 0 || h > 23 || m < 0 || m > 59) return false;
+            start = new TimeSpan(h, m, 0);
+            return true;
+        }
+
         public static StrategyPlan Default()
         {
             return new StrategyPlan

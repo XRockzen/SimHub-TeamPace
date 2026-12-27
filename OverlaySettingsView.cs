@@ -39,18 +39,11 @@ namespace User.TeamPace
         {
             _drivers = drivers;
 
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.Children.Add(_menu);
             var bounded = new Grid();
             bounded.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 860 });
             bounded.Children.Add(_panel);
             _scroll = new ScrollViewer { Content = bounded, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0) };
-            Grid.SetColumn(_scroll, 2);
-            g.Children.Add(_scroll);
-            Content = g;
+            Content = Ui.SideMenu(_menu, _scroll);
 
             _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
             _timer.Tick += (s, e) =>
@@ -113,23 +106,16 @@ namespace User.TeamPace
             MenuItem("Bandeau", Part.Band, () => S.Enabled);
             MenuItem("Pitwall", Part.Pitwall, () => S.PitwallEnabled);
             MenuItem("Cœur", Part.Heart, () => S.HeartEnabled);
-            _menu.Children.Add(new Border { Height = 1, Background = Ui.HeaderBg, Margin = new Thickness(12, 8, 12, 8) });
+            _menu.Children.Add(Ui.MenuLine());
             MenuItem("Boutons du volant", Part.Buttons, null);
         }
 
         private void MenuItem(string title, Part part, Func<bool> on)
         {
-            var line = new DockPanel();
-            if (on != null)
-            {
-                var state = Ui.T("", 12);
-                DockPanel.SetDock(state, Dock.Right);
-                line.Children.Add(state);
-                _menuSync.Add(() => { state.Text = on() ? "Activé" : "Désactivé"; state.Foreground = on() ? Ui.Green : Ui.Faint; });
-            }
-            line.Children.Add(Ui.T(title, 14, Ui.Text));
-            var b = new RadioButton { Content = line, GroupName = "OverlayMenu", IsChecked = part == _part, Margin = new Thickness(0, 0, 0, 4) };
-            b.SetResourceReference(StyleProperty, "SideMenuItem");
+            var state = on != null ? Ui.T("", 12) : null;
+            if (on != null) _menuSync.Add(() => { state.Text = on() ? "Activé" : "Désactivé"; state.Foreground = on() ? Ui.Green : Ui.Faint; });
+            var b = Ui.MenuItem(title, "OverlayMenu", state);
+            b.IsChecked = part == _part;
             b.Checked += (s, e) => { StopPlacing(); Open(part); };
             _items[part] = b;
             _menu.Children.Add(b);
@@ -209,7 +195,7 @@ namespace User.TeamPace
             reload.Margin = new Thickness(12, 0, 0, 0);
             reload.Click += (s, e) => OverlayService.RequestReference();
             _sync.Add(() => status.Text = OverlayService.Status);
-            Row(r, "État", null, status, reload);
+            Ui.Row(r, "État", null, status, reload);
 
             var d = Card("Position et taille", null);
             Place(d, () => OverlayService.EditMode, OverlayService.SetEditMode);
@@ -237,7 +223,7 @@ namespace User.TeamPace
                 _sync.Add(() => chip.IsChecked = S.SessionPages[index]);
                 chips.Children.Add(chip);
             }
-            Row(c, "Afficher en", "Les boutons A et C ne font défiler que les pages de la session en cours.", chips, null);
+            Ui.Row(c, "Afficher en", "Les boutons A et C ne font défiler que les pages de la session en cours.", chips, null);
 
             switch (page)
             {
@@ -334,7 +320,7 @@ namespace User.TeamPace
             var old = _heartStatus.Parent as Panel;   // from the last time this panel was open
             if (old != null) old.Children.Remove(_heartStatus);
             _heartStatus.Text = HeartStatus();
-            Row(c, "État", "Le cœur s'affiche dans le jeu dès que le plugin Montre Da Fit est actif.", _heartStatus, null);
+            Ui.Row(c, "État", "Le cœur s'affiche dans le jeu dès que le plugin Montre Da Fit est actif.", _heartStatus, null);
             SwitchRow(c, "Partager avec l'équipe", "Votre BPM est enregistré avec chaque tour que vous roulez. Désactivé, il reste sur ce PC.", () => S.ShareHeart, v => S.ShareHeart = v, null, () => LmuTeamSync.ExportAsync());
             var d = Card("Position et taille", null);
             Place(d, () => OverlayService.HeartEditMode, OverlayService.SetHeartEditMode);
@@ -375,7 +361,7 @@ namespace User.TeamPace
             };
             DockPanel.SetDock(tile, Dock.Left);
             line.Children.Add(tile);
-            var mark = HelpMark(help ?? "");   // its place is kept on every line, so they all align
+            var mark = Ui.HelpMark(help ?? "");   // its place is kept on every line, so they all align
             if (help == null) mark.Visibility = Visibility.Hidden;
             DockPanel.SetDock(mark, Dock.Right);
             line.Children.Add(mark);
@@ -393,30 +379,24 @@ namespace User.TeamPace
             var b = Ui.SmallButton("Associer");
             b.HorizontalAlignment = HorizontalAlignment.Left;
             b.Click += (s, e) => _items[Part.Buttons].IsChecked = true;
-            Row(card, "Boutons du volant", null, b, null);
+            Ui.Row(card, "Boutons du volant", null, b, null);
         }
 
         // ─── Building blocks ──────────────────────────────────────────────────
 
         private void Title(string title, string subtitle, Func<bool> get, Action<bool> set)
         {
-            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+            StackPanel end = null;
             if (get != null)
             {
-                var sw = MakeSwitch(get, v => { set(v); Changed(false); });
-                DockPanel.SetDock(sw, Dock.Right);
-                line.Children.Add(sw);
+                end = new StackPanel { Orientation = Orientation.Horizontal };
                 var state = Ui.T("", 13, Ui.Muted);
                 state.Margin = new Thickness(12, 0, 10, 0);
                 _sync.Add(() => state.Text = get() ? "Activé" : "Désactivé");
-                DockPanel.SetDock(state, Dock.Right);
-                line.Children.Add(state);
+                end.Children.Add(state);
+                end.Children.Add(MakeSwitch(get, v => { set(v); Changed(false); }));
             }
-            var text = new StackPanel();
-            text.Children.Add(Ui.T(title, 18, Ui.Text, FontWeights.SemiBold));
-            text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
-            line.Children.Add(text);
-            _panel.Children.Add(line);
+            _panel.Children.Add(Ui.PanelTitle(title, subtitle, end));
         }
 
         /// <summary>The overlay at its real size, smaller when the window is narrow.</summary>
@@ -430,49 +410,7 @@ namespace User.TeamPace
             });
         }
 
-        private StackPanel Card(string title, string help, Panel host = null)
-        {
-            var rows = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-            head.Children.Add(Ui.T(title, 14, Ui.Text, FontWeights.SemiBold));
-            if (help != null) head.Children.Add(HelpMark(help));
-            rows.Children.Add(head);
-            var c = Ui.Card(rows, new Thickness(16, 12, 16, 12));
-            c.Margin = new Thickness(0, 0, 0, 12);
-            (host ?? _panel).Children.Add(c);
-            return rows;
-        }
-
-        /// <summary>A setting: its name, its control, and what goes at the right end. Same columns everywhere.</summary>
-        private static void Row(Panel card, string label, string help, UIElement control, UIElement end)
-        {
-            var g = new Grid { MinHeight = 34 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 440 });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            name.Children.Add(Ui.T(label, 13, Ui.Text));
-            if (help != null) name.Children.Add(HelpMark(help));
-            g.Children.Add(name);
-            Grid.SetColumn(control, 1);
-            g.Children.Add(control);
-            if (end != null) { Grid.SetColumn(end, 2); g.Children.Add(end); }
-            card.Children.Add(g);
-        }
-
-        private static FrameworkElement HelpMark(string text)
-        {
-            var mark = new Border
-            {
-                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = Ui.Faint, BorderThickness = new Thickness(1), Background = Brushes.Transparent,
-                Margin = new Thickness(7, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Help,
-                Child = new TextBlock { Text = "?", FontSize = 10.5, Foreground = Ui.Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-                ToolTip = new ToolTip { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = 12.5 } },
-            };
-            ToolTipService.SetInitialShowDelay(mark, 100);
-            ToolTipService.SetShowDuration(mark, 30000);
-            return mark;
-        }
+        private StackPanel Card(string title, string help, Panel host = null) { return Ui.Section(host ?? _panel, title, help); }
 
         private ToggleButton MakeSwitch(Func<bool> get, Action<bool> set)
         {
@@ -488,7 +426,7 @@ namespace User.TeamPace
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             line.Children.Add(MakeSwitch(get, v => { set(v); Changed(false); if (after != null) after(); }));
             if (extra != null) line.Children.Add(extra);
-            Row(card, label, help, line, null);
+            Ui.Row(card, label, help, line, null);
         }
 
         private void SliderRow(Panel card, string label, string help, double min, double max, Func<double> get, Action<double> set, Func<double, string> format, bool reference)
@@ -507,7 +445,7 @@ namespace User.TeamPace
                 slider.Value = Math.Max(min, Math.Min(max, get()));
                 value.Text = format(slider.Value);
             });
-            Row(card, label, help, slider, value);
+            Ui.Row(card, label, help, slider, value);
         }
 
         private static KeyValuePair<string, string> Option(string key, string text) { return new KeyValuePair<string, string>(key, text); }
@@ -527,7 +465,7 @@ namespace User.TeamPace
                 var item = cb.SelectedItem as ComboBoxItem;
                 if (!_syncing && item != null) set((string)item.Tag);
             };
-            Row(card, label, help, cb, null);
+            Ui.Row(card, label, help, cb, null);
         }
 
         /// <summary>"Place on screen": how to do it only shows while doing it.</summary>
@@ -547,7 +485,7 @@ namespace User.TeamPace
             _sync.Add(show);
             line.Children.Add(b);
             line.Children.Add(tip);
-            Row(card, "Position", null, line, null);
+            Ui.Row(card, "Position", null, line, null);
         }
     }
 }

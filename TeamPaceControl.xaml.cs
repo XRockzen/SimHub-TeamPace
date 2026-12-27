@@ -864,8 +864,8 @@ namespace User.TeamPace
                     return "Une ligne par session, groupées par jour. Une session courue par plusieurs pilotes n'occupe qu'une ligne, avec le résultat de chacun. Mode : hors ligne, en ligne (seul dans la voiture) ou équipage (voiture partagée).\n" +
                            "Double-clic : l'analyse de la session. Les sessions sans tour chronométré sont masquées.";
                 case Screen.Strategy:
-                    return "Préparation : l'énergie d'abord, le plein à chaque arrêt et le complément au dernier. Glissez un arrêt (carré jaune) pour le déplacer ; glissez un pilote sur un relais, ou cliquez le relais. Chaque arrêt se règle sur sa carte : le niveau d'énergie voulu à la sortie des stands et les pneus.\n" +
-                           "Analyse de course : une course réelle face au plan, puis toutes les voitures. Données mesurées : une valeur saisie passe en jaune ; effacez-la pour revenir à la mesure.";
+                    return "À gauche, le plan de l'équipe à ouvrir ou à enregistrer, puis quoi régler. Course : le circuit, la durée, les règles et les pilotes. Déroulé : glissez un arrêt (carré jaune) pour le déplacer, un pilote sur un relais pour qu'il le prenne ; l'arrêt choisi se règle juste dessous.\n" +
+                           "Données mesurées : une valeur saisie passe en jaune ; effacez-la pour revenir à la mesure. Analyse de course : une course réelle face au plan, puis toutes les voitures.";
                 case Screen.Overlay:
                     return "À gauche, choisissez quoi régler : le bandeau, le pitwall, le cœur ou les boutons du volant. À droite, l'interrupteur, l'aperçu et les réglages ; les « ? » donnent le détail au survol.\n" +
                            "Pour le bandeau, choisissez une page au-dessus de l'aperçu : ses réglages s'affichent dessous. Le jeu doit être en fenêtré ou en plein écran fenêtré.";

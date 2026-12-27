@@ -252,14 +252,15 @@ repère **ÉQUIPAGE**, et le filtre **Mode** les isole.
 
 ### Analyse d'une session : course
 
-L'onglet **Course** d'une course montre la course de la voiture, puis toutes les voitures, sur une
-seule page (le même bloc que dans [Stratégie › Analyse de course](#analyse-de-course)) :
+L'onglet **Course** d'une course se lit en trois pages, les mêmes que dans
+[Stratégie › Analyse de course](#analyse-de-course) :
 
-- **Prévu / réel** face au plan de l'équipe pour ce circuit, quand il y en a un : chiffres clés,
-  les deux frises sur la même échelle de temps, arrêt par arrêt avec le constat, et le bilan ;
-- **Où le temps est parti** face au vainqueur de la catégorie (ou à la voiture choisie d'un clic
-  sur sa ligne), et **ce qui a marché, ce qui est à revoir** face aux cinq premiers ;
-- **Toutes les voitures** : tours, rythme, arrêts, temps aux stands, relais et le déroulé de la
+- **Bilan** : la course face au plan de l'équipe pour ce circuit, quand il y en a un : chiffres
+  clés, les deux frises sur la même échelle de temps, et ce qui explique l'écart ;
+- **Arrêt par arrêt** : le prévu, le réel et le constat de chaque arrêt ;
+- **Toutes les voitures**, avec **où le temps est parti** face au vainqueur de la catégorie (ou à la
+  voiture choisie d'un clic sur sa ligne), et **ce qui a marché, ce qui est à revoir** face aux cinq premiers ;
+- dans le tableau de cette page : tours, rythme, arrêts, temps aux stands, relais et le déroulé de la
   course de chacune (légende au-dessus du tableau). Les cases à cocher choisissent les voitures de la
   courbe **d'écart au premier, tour par tour** ; *Toutes*, *Autour de nous* (les trois voitures
   devant et derrière) ou *Aucune* en un clic. Survoler le nom d'une équipe à droite de la courbe
@@ -326,66 +327,79 @@ l'antipatinage. Les étiquettes rouges montrent ce qui coûte ; **détail** affi
 
 ## 5. Stratégie d'endurance
 
-La stratégie a trois onglets : **Préparation**, **Analyse de course** et **Données mesurées**.
+À gauche, le **plan** de l'équipe et un menu : **Course**, **Déroulé**, **Données mesurées** et
+**Analyse de course**. À droite, un seul panneau à la fois. Les « ? » donnent le détail au survol.
 
 ![Stratégie d'endurance](docs/images/13-strategie.png)
 
-### Préparation
+### Le plan
 
-- **La course** : circuit et catégorie, durée, **qualif roulée** (minutes en piste), heure de
-  départ, nombre de pneus disponibles pour la qualif et la course (ceux du départ compris : 20 =
-  5 trains), réservoir, relais maximum, temps de conduite minimum
-  par pilote, et les pilotes de la course.
-- **Déroulé de la course** : les relais sur une frise à l'échelle du temps, une couleur par pilote,
-  avec les tours, la durée et l'état des pneus de chacun. L'énergie passe d'abord : chaque relais
-  dure ce que permettent le réservoir et l'énergie virtuelle, on remet le plein à chaque arrêt et
-  seulement le complément au dernier ; les pneus tiennent le plus longtemps possible et ne sont
-  changés que quand le train arrive en fin de vie.
-  - **Glisser un arrêt** (le carré jaune numéroté) vers la gauche ou la droite le déplace à un
-    autre tour ; la suite du plan se recalcule. Un relais qui dépasse l'autonomie est signalé.
-    « Remettre en automatique » sur la carte de l'arrêt annule le déplacement.
-  - **Glisser un pilote** (en haut à droite) sur un relais pour qu'il le prenne, ou cliquer sur
-    le relais pour choisir dans la liste.
+La liste en haut à gauche contient les plans de l'équipe. **Enregistrer** écrit le plan dans le
+dossier d'équipe (sous-dossier `strategy`) : chaque coéquipier le retrouve dans sa liste. Dessous,
+TeamPace indique qui l'a enregistré et quand, ou signale des **modifications non enregistrées**. Un
+plan modifié puis enregistré par un coéquipier passe à son nom. **Nouveau** repart d'un plan vide.
+
+### Course
+
+- **Plan** : son nom (sous un autre nom, *Enregistrer* crée un nouveau plan et garde l'ancien), et
+  **Supprimer**, qui le retire pour toute l'équipe après confirmation ;
+- **Course** : circuit et catégorie, durée, heure de départ, **qualif** (minutes en piste) ;
+- **Voiture et règles** : réservoir, pneus disponibles pour la qualif et la course (ceux du départ
+  compris : 20 = 5 trains), relais maximum, temps de conduite minimum par pilote ;
+- **Pilotes** : ceux qui participent à la course.
+
+### Déroulé
+
+En haut, l'essentiel : tours, arrêts, temps aux stands, pneus utilisés.
+
+- **Relais** : une frise à l'échelle du temps, une couleur par pilote, avec les tours, la durée et
+  l'état des pneus de chacun. L'énergie passe d'abord : chaque relais dure ce que permettent le
+  réservoir et l'énergie virtuelle, on remet le plein à chaque arrêt et seulement le complément au
+  dernier ; les pneus tiennent le plus longtemps possible et ne sont changés que quand le train
+  arrive en fin de vie.
+  - **Glisser un arrêt** (le carré jaune numéroté) le déplace à un autre tour ; la suite du plan se
+    recalcule. Un relais qui dépasse l'autonomie est signalé.
+  - **Glisser un pilote** (en haut à droite, avec son temps de conduite) sur un relais pour qu'il
+    le prenne, ou cliquer sur le relais pour choisir dans la liste.
   - **Avec une qualif**, la frise commence avant la course : l'**arrêt 0** monte les pneus de la
     qualif, la barre de qualif (son pilote se choisit comme pour un relais) les use, puis
     l'**arrêt 1** monte les pneus du départ de la course. En automatique on garde ceux de la
     qualif s'ils tiennent le premier relais : leur usure est reportée sur la course. Les arrêts
     de course sont alors numérotés à partir de 2.
-- **Une carte par arrêt** (clic sur un arrêt pour la mettre en évidence) :
-  - **Énergie** : le **niveau à la sortie des stands**, comme dans le menu des stands de LMU
-    (par exemple 100 %, ou 40 % au dernier arrêt), et à côté ce qui est remis. L'essence suit
-    (litres par % mesurés pour chaque pilote). Un niveau tapé à la main est encadré ; « auto » le
-    remet au plein (ou au complément au dernier arrêt). Sur une voiture sans énergie virtuelle, la
-    même case se règle en litres.
+- **L'arrêt choisi** (clic sur la frise ou dans le tableau) se règle juste dessous. Une valeur
+  choisie à la main a un lien « auto » pour revenir au calcul :
+  - **Tour** de l'arrêt ;
+  - **Énergie en sortie** : le niveau demandé dans le menu des stands de LMU (par exemple 100 %, ou
+    40 % au dernier arrêt), et à côté ce qui est remis. L'essence suit (litres par % mesurés pour
+    chaque pilote). Sur une voiture sans énergie virtuelle, la même case se règle en litres ;
+  - **Pilote suivant** ;
   - **Pneus** : la voiture vue de dessus, chaque pneu avec ce qu'il lui reste à l'arrivée au
-    stand. **Cliquer sur un pneu** le change (bleu = neuf) ou le garde : les 4, les avant, les
-    arrière, un côté, aucun… « auto » revient au choix automatique (un essieu est changé quand un
-    de ses pneus dépasserait 60 % d'usure dans le relais suivant, d'après l'usure mesurée de chaque
-    pneu sur ce circuit). Le temps d'arrêt suit.
-  - **Relais** : qui rend la voiture et qui la prend ; le temps arrêté et le temps perdu.
-- **Enregistrer** écrit le plan dans le dossier d'équipe (sous-dossier `strategy`) : chaque
-  coéquipier le retrouve dans **Plans de l'équipe**, avec qui l'a enregistré et quand. Un plan
-  modifié puis enregistré par un coéquipier passe à son nom ; **Supprimer** le retire pour toute
-  l'équipe.
-
-### Analyse de course
-
-Choisissez une course courue sur ce circuit : la même page que l'onglet **Course** de son analyse
-([voir plus haut](#analyse-dune-session--course)), face au plan ouvert.
+    stand. **Cliquer sur un pneu** le change (bleu = neuf) ou le garde. En automatique, un essieu
+    est changé quand un de ses pneus dépasserait 60 % d'usure dans le relais suivant, d'après
+    l'usure mesurée de chaque pneu sur ce circuit.
+- **Tous les arrêts** : un tableau, une ligne par arrêt, avec le temps perdu.
 
 ### Données mesurées
 
-Mesurées sur vos sessions sur ce circuit et dans cette catégorie : rythme et dégradation de chaque
-pilote, consommation, énergie virtuelle, usure des pneus, **arrêt complet en course** (le temps
-perdu à vos arrêts réels, voie, service et relais compris : le plan s'y cale), voie des stands,
-débit d'essence,
-changement des pneus, durée d'un train. La source de chaque valeur est indiquée ; tapez une autre
-valeur pour la remplacer (elle passe en jaune), effacez-la pour revenir à la mesure.
+Mesurées sur vos sessions sur ce circuit et dans cette catégorie. **Par pilote** : rythme,
+dégradation, consommation, énergie virtuelle, usure des pneus. **Aux stands** : arrêt complet en
+course (le temps perdu à vos arrêts réels, voie, service et relais compris : le plan s'y cale), voie
+des stands, débit d'essence, changement des pneus, durée d'un train. Le « ? » de chaque ligne dit
+d'où vient la valeur. Tapez une autre valeur pour la remplacer (elle passe en jaune), effacez-la
+pour revenir à la mesure.
+
+### Analyse de course
+
+Choisissez une course courue sur ce circuit : les mêmes pages que l'onglet **Course** de son analyse
+([voir plus haut](#analyse-dune-session--course)), face au plan ouvert.
 
 ## 6. Overlay en course
 
 Un seul bandeau, discret (760 × 150 points à 100 %), au-dessus du jeu : par exemple à la place
-du rétroviseur central. Il a quatre pages, qu'on fait défiler avec les boutons du volant.
+du rétroviseur central. Il a quatre pages, qu'on fait défiler avec les boutons du volant. Les
+repères du bord gauche disent où vous en êtes ; à chaque changement, le nom de la page et l'effet
+du bouton B s'affichent deux secondes. **Vert** : devant ou acquis. **Jaune** : à surveiller.
+**Rouge** : en retard.
 
 ![Les quatre pages de l'overlay](docs/images/17-overlay.png)
 
@@ -405,7 +419,8 @@ du rétroviseur central. Il a quatre pages, qu'on fait défiler avec les boutons
    arrêts faits, temps déjà roulé dans le relais, énergie restante) avec le rythme, la consommation
    et l'énergie par tour mesurés depuis le départ (médiane des 10 derniers tours, sans les passages
    au stand) ; un arrêt fixé à la main
-   que le réservoir ne permet plus d'atteindre avance. Le plan d'origine reste affiché à côté.
+   que le réservoir ne permet plus d'atteindre avance. Quand un arrêt a bougé, le tour prévu au
+   départ s'affiche à côté.
 4. **Plan de travail** : la séance en cours, virage par virage (votre écart au premier passage,
    puis au dernier), et votre meilleur tour face à la référence.
 
@@ -451,9 +466,9 @@ PC, son SimHub lit la voiture qu'il regarde et toutes les autres, sans lien entr
 Le pitwall est une fenêtre au-dessus du jeu (à activer dans le menu *Pitwall* de l'onglet
 Overlay), qui se déplace par son bandeau et se redimensionne par son coin :
 
-- **en haut**, le relais en cours, l'essence et sa marge, le **prochain arrêt recalculé** et **ce
-  qu'il faut régler dans le menu des stands** : pilote, niveau d'énergie (et l'essence
-  correspondante), pneus ; puis les arrêts suivants et les derniers tours ;
+- **en haut**, le **prochain arrêt recalculé**, **ce qu'il faut régler dans le menu des stands**
+  (pilote, niveau d'énergie, pneus), l'essence et sa marge, qui est au volant ; puis les deux arrêts
+  suivants et les derniers tours, en couleur face au rythme prévu ;
 - **en dessous, l'analyse de course de l'onglet Course, en direct** : où le temps est parti face au
   premier de la catégorie (rythme, arrêts, hors arrêts), ce qui marche et ce qui est à revoir,
   toutes les voitures avec leurs arrêts, et l'**écart au premier tour par tour** (survol ou clic
@@ -490,8 +505,8 @@ Avec le plugin SimHub **Montre Da Fit** (fréquence cardiaque d'une montre en Bl
 enregistre votre cardio avec chaque tour, quand vous roulez (rien en spectateur). Sans ce plugin,
 ou montre éteinte, TeamPace fonctionne exactement comme avant.
 
-- **Le petit cœur** : un overlay discret, un cœur qui bat à votre rythme et le BPM dessous, sur
-  un fond sombre pour rester lisible. Il se place dans un coin (en haut à droite par défaut) avec
+- **Le petit cœur** : un overlay discret, un cœur qui bat à votre rythme, le BPM et votre zone
+  d'effort dessous (de un à cinq traits), sur un fond sombre pour rester lisible. Il se place dans un coin (en haut à droite par défaut) avec
   **Placer à l'écran**, se masque et s'affiche avec un bouton du volant (action
   `TeamPacePlugin.Cardio.Afficher`). Gris avec « — » tant que la montre n'a pas de mesure valide.
 

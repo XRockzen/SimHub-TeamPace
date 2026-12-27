@@ -112,6 +112,7 @@
     <Compile Include="OverlayReference.cs" />
     <Compile Include="OverlayService.cs" />
     <Compile Include="OverlayView.cs" />
+    <Compile Include="OverlayCanvas.cs" />
     <Compile Include="OverlayWindow.cs" />
     <Compile Include="OverlaySettingsView.cs" />
     <Compile Include="PitwallView.cs" />

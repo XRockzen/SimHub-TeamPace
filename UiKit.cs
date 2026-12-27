@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace User.TeamPace
@@ -78,6 +79,89 @@ namespace User.TeamPace
         {
             b.BorderBrush = on ? Frozen(Color.FromRgb(0x21, 0x96, 0xF3)) : Frozen(Color.FromArgb(68, 255, 255, 255));
             b.Background  = on ? Frozen(Color.FromArgb(38, 0x21, 0x96, 0xF3)) : Brushes.Transparent;
+        }
+
+        // ─── A menu on the left, one panel on the right ───────────────────────
+
+        public static Grid SideMenu(UIElement menu, UIElement content)
+        {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.Children.Add(menu);
+            Grid.SetColumn(content, 2);
+            g.Children.Add(content);
+            return g;
+        }
+
+        public static RadioButton MenuItem(string title, string group, TextBlock state)
+        {
+            var line = new DockPanel();
+            if (state != null) { DockPanel.SetDock(state, Dock.Right); line.Children.Add(state); }
+            line.Children.Add(T(title, 14, Text));
+            var b = new RadioButton { Content = line, GroupName = group, Margin = new Thickness(0, 0, 0, 4) };
+            b.SetResourceReference(FrameworkElement.StyleProperty, "SideMenuItem");
+            return b;
+        }
+
+        public static UIElement MenuLine() { return new Border { Height = 1, Background = HeaderBg, Margin = new Thickness(12, 8, 12, 8) }; }
+
+        /// <summary>The title of a panel, one line about it, and what goes at its right end.</summary>
+        public static UIElement PanelTitle(string title, string subtitle, UIElement end)
+        {
+            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+            if (end != null) { DockPanel.SetDock(end, Dock.Right); line.Children.Add(end); }
+            var text = new StackPanel();
+            text.Children.Add(T(title, 18, Text, FontWeights.SemiBold));
+            text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            line.Children.Add(text);
+            return line;
+        }
+
+        /// <summary>A titled card added to a panel; returns where its rows go.</summary>
+        public static StackPanel Section(Panel host, string title, string help)
+        {
+            var rows = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            head.Children.Add(T(title, 14, Text, FontWeights.SemiBold));
+            if (help != null) head.Children.Add(HelpMark(help));
+            rows.Children.Add(head);
+            var c = Card(rows, new Thickness(16, 12, 16, 12));
+            c.Margin = new Thickness(0, 0, 0, 12);
+            host.Children.Add(c);
+            return rows;
+        }
+
+        /// <summary>A setting: its name, its control, and what goes at the right end. Same columns everywhere.</summary>
+        public static void Row(Panel card, string label, string help, UIElement control, UIElement end)
+        {
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 440 });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            name.Children.Add(T(label, 13, Text));
+            if (help != null) name.Children.Add(HelpMark(help));
+            g.Children.Add(name);
+            Grid.SetColumn(control, 1);
+            g.Children.Add(control);
+            if (end != null) { Grid.SetColumn(end, 2); g.Children.Add(end); }
+            card.Children.Add(g);
+        }
+
+        public static FrameworkElement HelpMark(string text)
+        {
+            var mark = new Border
+            {
+                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = Faint, BorderThickness = new Thickness(1), Background = Brushes.Transparent,
+                Margin = new Thickness(7, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Help,
+                Child = new TextBlock { Text = "?", FontSize = 10.5, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                ToolTip = new ToolTip { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = 12.5 } },
+            };
+            ToolTipService.SetInitialShowDelay(mark, 100);
+            ToolTipService.SetShowDuration(mark, 30000);
+            return mark;
         }
     }
 }

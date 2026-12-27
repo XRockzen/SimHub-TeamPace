@@ -3,6 +3,33 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.10.0
+
+- **Overlays redessinés.** Tout se lit d'un coup d'œil : un grand chiffre par page, plus aucun petit
+  texte gris, et les mêmes couleurs partout (vert : devant ou acquis, jaune : à surveiller, rouge :
+  en retard).
+  - **Télémétrie** : l'écart au tour en grand avec sa barre, l'écart du virage dessous.
+  - **Coaching** : le numéro du virage, une seule consigne, la distance ; puis le bilan du passage.
+  - **Course** : tours avant l'arrêt, jauge d'énergie ou d'essence avec sa marge, écart au plan,
+    et ce qui se passe à l'arrêt.
+  - **Plan de travail** : une barre de progression par virage.
+  - **Pitwall** : le prochain arrêt et ce qu'il faut préparer passent en premier.
+  - **Cœur** : la zone d'effort sous le BPM.
+  - Quand vous changez de page ou de réglage au volant, l'overlay l'affiche deux secondes.
+  - Vos positions et vos tailles sont conservées.
+- **Onglet Stratégie réorganisé**, comme l'onglet Overlay : un menu à gauche, un seul panneau à
+  droite.
+  - **Course** : le circuit, la durée, les règles et les pilotes.
+  - **Déroulé** : la frise des relais, l'arrêt choisi se règle juste dessous, puis tous les arrêts
+    dans un tableau. Le tour d'un arrêt et le pilote suivant se choisissent aussi au clavier.
+  - **Données mesurées** : par pilote, puis aux stands.
+  - **Analyse de course** en trois pages : Bilan, Arrêt par arrêt, Toutes les voitures.
+  - Le plan reste visible en haut à gauche, et TeamPace signale les **modifications non
+    enregistrées**. Supprimer un plan demande une confirmation.
+  - Vos plans sont conservés, et restent lisibles par un coéquipier qui n'a pas mis à jour.
+- **Corrigé** : une heure de départ tapée « 14 » au lieu de « 14:00 » donnait de fausses heures
+  d'arrêt.
+
 ## 4.9.0
 
 - **Onglet Overlay entièrement réorganisé.** Un menu à gauche (Bandeau, Pitwall, Cœur, Boutons du

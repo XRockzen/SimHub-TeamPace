@@ -4,41 +4,42 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
 namespace User.TeamPace
 {
     /// <summary>
-    /// Endurance planner, in three tabs. Préparation: the race, then the plan as a timeline of
-    /// stints (drag a stop to move it, drop a driver on a stint, click a stop to set it up) with
-    /// one card per stop. Analyse de course: a race that was run, against the plan, stop by stop,
-    /// and against the other teams. Données mesurées: pace, consumption, wear and pit times
-    /// measured on the team's sessions, each replaceable by hand.
+    /// The "Stratégie" tab, laid out as the Overlay one: on the left the team's plan and a menu,
+    /// on the right one panel. Course: the race, its rules and drivers. Déroulé: the stints on a
+    /// timeline (drag a stop to move it, drop a driver on a stint), the stop picked, then all of
+    /// them. Données mesurées: what the plan is computed from, each value replaceable by hand.
+    /// Analyse de course: a race that was run, against the plan and the other cars.
     /// </summary>
     internal class StrategyView : UserControl
     {
         private static StrategyPlan _plan;   // the plan being edited, kept while browsing
-        private static string _tab = "prep";
-        private static string _raceId;       // race shown in the analysis tab
-        private static int _selectedStop = -1;
+        private static string _tab = "plan"; // setup, plan, data, race
+        private static string _raceId;       // race shown in the analysis
+        private static int _selectedStop = -1;   // -10 and -11: stops 0 and 1, around the qualifying
+        private static StrategyPlan _savedPlan;  // the plan _savedState is about
+        private static string _savedState;       // its content when it was opened or saved
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         private static readonly Brush StopBrush = Ui.Frozen(Color.FromRgb(0xFF, 0xC8, 0x57));
-        private static readonly Brush Late = Ui.Frozen(Color.FromRgb(0xEF, 0x53, 0x50));
 
         private readonly List<DriverView> _drivers;
         private StrategyEngine.Measures _measures;
-        private readonly StackPanel _header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        private readonly StackPanel _tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-        private readonly StackPanel _body = new StackPanel();
+        private StrategyEngine.Simulation _sim;
+        private List<StrategyPlan> _plans = new List<StrategyPlan>();
+        private readonly StackPanel _menu = new StackPanel(), _body = new StackPanel();
+        private readonly ColumnDefinition _width = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+        private readonly ScrollViewer _scroll;
+        private readonly ComboBox _planBox = new ComboBox { Height = 28, FontSize = 13, MaxDropDownHeight = 420 };
+        private readonly TextBlock _planState = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 2, 0) };
+        private readonly TextBlock _setupState = Ui.T("", 12, Ui.Muted), _stopsState = Ui.T("", 12, Ui.Muted), _dataState = Ui.T("", 12, Ui.Amber);
+        private string _saveError;
         private bool _building;
-
-        /// <summary>Opens on the analysis of a race (from a session's analysis).</summary>
-        public static void ShowRace(LmuSessionRecord race)
-        {
-            _tab = "race";
-            _raceId = race != null ? race.FileId : null;
-        }
 
         public StrategyView(List<DriverView> drivers, string circuit, string classLabel)
         {
@@ -55,15 +56,14 @@ namespace User.TeamPace
             if (_plan.Circuit == null) PickDefaultCircuit();
             if (_plan.Drivers.Count == 0) foreach (var d in drivers) _plan.Drivers.Add(d.Name);
 
-            var root = new DockPanel();
-            DockPanel.SetDock(_header, Dock.Top);
-            root.Children.Add(_header);
-            DockPanel.SetDock(_tabs, Dock.Top);
-            root.Children.Add(_tabs);
-            root.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 6, 0) });
-            Content = root;
+            var bounded = new Grid();
+            bounded.ColumnDefinitions.Add(_width);
+            bounded.Children.Add(_body);
+            _scroll = new ScrollViewer { Content = bounded, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0) };
+            Content = Ui.SideMenu(_menu, _scroll);
 
-            BuildHeader();
+            BuildMenu();
+            RefreshPlans();
             Remeasure();
         }
 
@@ -80,144 +80,173 @@ namespace User.TeamPace
             Rebuild();
         }
 
+        private void Later(Action a) { Dispatcher.BeginInvoke(a); }
+
+        /// <summary>The plan computed again, the menu and the open panel refreshed.</summary>
         private void Rebuild()
         {
             _building = true;
-            BuildTabs();
-            _body.Children.Clear();
-            if (_measures == null) _body.Children.Add(Ui.T("Choisissez un circuit.", 13, Ui.Muted));
-            else
+            _sim = null;
+            if (_measures != null)
             {
                 StrategyEngine.ApplyOverrides(_measures, _plan);
-                if (_tab == "race") BuildRace();
-                else if (_tab == "data") _body.Children.Add(Card(MeasuresTable()));
-                else BuildPreparation();
+                _sim = StrategyEngine.Simulate(_plan, _measures, false);
             }
+            RefreshMenu();
+            _width.MaxWidth = _tab == "setup" || _tab == "data" ? 860 : double.PositiveInfinity;
+            _body.Children.Clear();
+            if (_tab == "setup") Setup();
+            else if (_measures == null)
+            {
+                _body.Children.Add(Ui.PanelTitle("Stratégie", "Choisissez d'abord un circuit dans « Course ».", null));
+            }
+            else if (_tab == "race") Race();
+            else if (_tab == "data") Data();
+            else Stints();
             _building = false;
         }
 
-        private void BuildTabs()
+        // ─── Menu: the team's plan, then the panels ───────────────────────────
+
+        private void BuildMenu()
         {
-            _tabs.Children.Clear();
-            foreach (var t in new[] { new[] { "prep", "Préparation" }, new[] { "race", "Analyse de course" }, new[] { "data", "Données mesurées" } })
+            // Made once: a click on a button must not be lost because leaving a box refreshes the view
+            var plan = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+            _planBox.ToolTip = "Plans de l'équipe, enregistrés dans le dossier d'équipe";
+            _planBox.SelectionChanged += (s, e) =>
             {
-                var key = t[0];
-                var b = new Button { Content = t[1], FontSize = 14.5, Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 4, 0), Cursor = Cursors.Hand };
-                b.SetResourceReference(StyleProperty, "TabBtn");
-                b.BorderThickness = new Thickness(0, 0, 0, 2);
-                b.BorderBrush = _tab == key ? Ui.Frozen(Color.FromRgb(0x21, 0x96, 0xF3)) : Brushes.Transparent;
-                b.Foreground = _tab == key ? Brushes.White : Ui.Muted;
-                b.FontWeight = _tab == key ? FontWeights.SemiBold : FontWeights.Normal;
-                b.Background = Brushes.Transparent;
-                b.Click += (s, e) => { _tab = key; Rebuild(); };
-                _tabs.Children.Add(b);
-            }
-        }
-
-        // ─── Header: saved plans ──────────────────────────────────────────────
-
-        private void BuildHeader()
-        {
-            _header.Children.Clear();
-            var plans = StrategyEngine.SavedPlans();
-            var cb = new ComboBox { Width = 340, Height = 26, FontSize = 12.5, Margin = new Thickness(0, 0, 8, 0), MaxDropDownHeight = 420,
-                                    ToolTip = "Plans de l'équipe, enregistrés dans le dossier d'équipe" };
-            cb.Items.Add(plans.Count > 0 ? string.Format("Plans de l'équipe ({0})…", plans.Count) : "Aucun plan enregistré");
-            foreach (var p in plans)
-                cb.Items.Add(new ComboBoxItem
-                {
-                    Tag = p,
-                    Content = string.Format("{0}   ·   {1} le {2:dd/MM HH:mm}", p.Id,
-                        string.IsNullOrEmpty(p.Author) ? "?" : p.Author, p.UpdatedUtc == DateTime.MinValue ? DateTime.Now : p.UpdatedUtc.ToLocalTime()),
-                });
-            cb.SelectedIndex = 0;
-            cb.SelectionChanged += (s, e) =>
-            {
-                var item = cb.SelectedItem as ComboBoxItem;
-                if (item == null) return;
-                _plan = (StrategyPlan)item.Tag;
-                _plan.Normalize();
-                _selectedStop = -1;
-                BuildHeader();
-                Remeasure();
+                var item = _planBox.SelectedItem as ComboBoxItem;
+                if (_building || item == null || item.Tag == null) return;
+                var p = (StrategyPlan)item.Tag;
+                p.Normalize();
+                Later(() => Use(p));
             };
-            _header.Children.Add(cb);
-
-            var name = new TextBox { Width = 240, Height = 26, FontSize = 12.5, VerticalContentAlignment = VerticalAlignment.Center, Text = _plan.Id ?? "", ToolTip = "Nom du plan" };
-            _header.Children.Add(name);
-            var save = Ui.Button("Enregistrer", "Enregistre le plan dans le dossier d'équipe : chaque coéquipier le retrouve dans la liste");
-            save.Margin = new Thickness(8, 0, 0, 0);
-            save.Click += (s, e) =>
-            {
-                var id = name.Text.Trim();
-                if (id.Length == 0) id = string.Format("{0} · {1} h", _plan.Circuit, _plan.DurationMin / 60.0);
-                _plan.Id = id;
-                bool shared = StrategyEngine.Save(_plan);
-                BuildHeader();
-                var t = Ui.T(shared ? "✔ enregistré et partagé avec l'équipe" : "⚠ enregistré sur ce PC seulement : dossier d'équipe introuvable", 12, shared ? Ui.Green : Ui.Amber);
-                t.Margin = new Thickness(10, 0, 0, 0);
-                _header.Children.Add(t);
-            };
-            _header.Children.Add(save);
-            if (!string.IsNullOrEmpty(_plan.Id) && plans.Exists(p => p.Id == _plan.Id))
-            {
-                var del = Ui.Button("Supprimer", "Supprime ce plan pour toute l'équipe");
-                del.Margin = new Thickness(6, 0, 0, 0);
-                del.Click += (s, e) => { StrategyEngine.Delete(_plan.Id); _plan.Id = null; BuildHeader(); };
-                _header.Children.Add(del);
-            }
-            var fresh = Ui.Button("Nouveau plan");
-            fresh.Margin = new Thickness(6, 0, 0, 0);
+            plan.Children.Add(_planBox);
+            var buttons = new UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 0) };
+            var save = Ui.SmallButton("Enregistrer", "Enregistre le plan dans le dossier d'équipe : chaque coéquipier le retrouve dans la liste");
+            save.Margin = new Thickness(0, 0, 4, 0);
+            save.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Ui.SetOn(save, true);
+            save.Click += (s, e) => { Keyboard.ClearFocus(); SavePlan(); };
+            var fresh = Ui.SmallButton("Nouveau", "Commence un plan vide pour ce circuit");
+            fresh.Margin = new Thickness(4, 0, 0, 0);
+            fresh.HorizontalAlignment = HorizontalAlignment.Stretch;
             fresh.Click += (s, e) =>
             {
-                var c = _plan.Circuit; var k = _plan.ClassLabel;
-                _plan = StrategyPlan.Default();
-                _plan.Circuit = c; _plan.ClassLabel = k;
-                foreach (var d in _drivers) _plan.Drivers.Add(d.Name);
-                _selectedStop = -1;
-                BuildHeader();
-                Remeasure();
+                var p = StrategyPlan.Default();
+                p.Circuit = _plan.Circuit; p.ClassLabel = _plan.ClassLabel;
+                foreach (var d in _drivers) p.Drivers.Add(d.Name);
+                p.Normalize();
+                Use(p);
             };
-            _header.Children.Add(fresh);
-            if (!string.IsNullOrEmpty(_plan.Author) && _plan.Author != LmuSessionStore.PlayerName)
-            {
-                var by = Ui.T(string.Format("plan de {0} : vos changements l'enregistrent à votre nom pour toute l'équipe", _plan.Author), 12, Ui.Muted);
-                by.Margin = new Thickness(12, 0, 0, 0);
-                _header.Children.Add(by);
-            }
+            buttons.Children.Add(save);
+            buttons.Children.Add(fresh);
+            plan.Children.Add(buttons);
+            plan.Children.Add(_planState);
+            _menu.Children.Add(plan);
+
+            Item("Course", "setup", _setupState);
+            Item("Déroulé", "plan", _stopsState);
+            Item("Données mesurées", "data", _dataState);
+            _menu.Children.Add(Ui.MenuLine());
+            Item("Analyse de course", "race", null);
         }
 
-        // ═══ Préparation ══════════════════════════════════════════════════════
-
-        private void BuildPreparation()
+        private void Item(string title, string tab, TextBlock state)
         {
-            _body.Children.Add(RaceInputs());
-            foreach (var name in _plan.Drivers)
-                if (!_drivers.Exists(d => d.Name == name))
-                    _body.Children.Add(Warning(string.Format("{0} fait partie de ce plan mais n'est pas affiché : ajoutez-le avec « + Ajouter un pilote… » pour l'inclure.", name)));
-
-            var sim = StrategyEngine.Simulate(_plan, _measures, false);
-            if (sim.Stints.Count == 0)
-            {
-                foreach (var x in sim.Warnings) _body.Children.Add(Warning(x));
-                return;
-            }
-            if (_selectedStop >= sim.Stops.Count || (_selectedStop < -1 && sim.Quali == null)) _selectedStop = -1;
-
-            _body.Children.Add(Kpis(sim));
-            _body.Children.Add(Timeline(sim));
-            foreach (var x in sim.Warnings) _body.Children.Add(Warning(x));
-            _body.Children.Add(StopCards(sim));
+            var b = Ui.MenuItem(title, "StrategyMenu", state);
+            b.IsChecked = tab == _tab;
+            b.Checked += (s, e) => { _tab = tab; _scroll.ScrollToTop(); Rebuild(); };
+            _menu.Children.Add(b);
         }
 
-        private UIElement RaceInputs()
+        private void RefreshMenu()
         {
-            var wrap = new WrapPanel();
+            _setupState.Text = string.Format(_plan.DurationMin % 60 == 0 ? "{0} h" : "{0}h{1:00}", _plan.DurationMin / 60, _plan.DurationMin % 60);
+            bool ok = _sim != null && _sim.Stints.Count > 0;
+            _stopsState.Text = !ok ? "" : _sim.Stops.Count + (_sim.Stops.Count > 1 ? " arrêts" : " arrêt");
+            _stopsState.Foreground = _sim != null && _sim.Warnings.Count > 0 ? Ui.Amber : Ui.Muted;
+            int n = _plan.Overrides.Count;
+            _dataState.Text = n == 0 ? "" : n + (n > 1 ? " modifiées" : " modifiée");
+
+            if (_savedPlan != _plan) { _savedPlan = _plan; _savedState = State(); }
+            bool saved = Saved, changed = _savedState != State();
+            _planState.Foreground = _saveError != null || changed ? Ui.Amber : Ui.Muted;
+            _planState.Text = _saveError != null ? _saveError
+                : !saved ? "Pas encore enregistré"
+                : changed ? "Modifications non enregistrées" + (!string.IsNullOrEmpty(_plan.Author) && _plan.Author != LmuSessionStore.PlayerName ? ". Enregistrer remplace la version de l'équipe (" + _plan.Author + ")." : "")
+                : string.Format("Enregistré par {0} le {1:dd/MM à HH:mm}", string.IsNullOrEmpty(_plan.Author) ? "?" : _plan.Author, _plan.UpdatedUtc.ToLocalTime());
+        }
+
+        private static string State() { return Newtonsoft.Json.JsonConvert.SerializeObject(_plan); }
+
+        private bool Saved { get { return !string.IsNullOrEmpty(_plan.Id) && _plans.Exists(p => p.Id == _plan.Id); } }
+
+        /// <summary>The list of plans read again, the one being edited selected.</summary>
+        private void RefreshPlans()
+        {
+            bool was = _building;
+            _building = true;
+            _plans = StrategyEngine.SavedPlans();
+            _planBox.Items.Clear();
+            if (!Saved) _planBox.Items.Add(new ComboBoxItem { Content = string.IsNullOrEmpty(_plan.Id) ? "Nouveau plan" : _plan.Id });
+            foreach (var p in _plans)
+                _planBox.Items.Add(new ComboBoxItem { Tag = p, Content = p.Id, ToolTip = string.Format("{0} · {1}", p.Circuit, p.ClassLabel) });
+            _planBox.SelectedItem = _planBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag != null && ((StrategyPlan)i.Tag).Id == _plan.Id) ?? _planBox.Items[0];
+            _building = was;
+        }
+
+        private void Use(StrategyPlan plan)
+        {
+            _plan = plan;
+            _selectedStop = -1;
+            _saveError = null;
+            RefreshPlans();
+            Remeasure();
+        }
+
+        private void SavePlan()
+        {
+            if (string.IsNullOrWhiteSpace(_plan.Id)) _plan.Id = string.Format("{0} · {1} h", _plan.Circuit, _plan.DurationMin / 60.0);
+            _saveError = StrategyEngine.Save(_plan) ? null : "Enregistré sur ce PC seulement : dossier d'équipe introuvable";
+            _savedPlan = null;
+            RefreshPlans();
+            Rebuild();
+        }
+
+        // ═══ Course ═══════════════════════════════════════════════════════════
+
+        private void Setup()
+        {
+            _body.Children.Add(Ui.PanelTitle("Course", "La course à préparer. Les relais et les arrêts en sont calculés dans « Déroulé ».", null));
+
+            var c = Ui.Section(_body, "Plan", null);
+            var name = Box(_plan.Id ?? "", double.NaN);
+            OnEdit(name, v => { _plan.Id = v.Trim(); return true; }, () => { RefreshPlans(); Rebuild(); });
+            Button del = null;
+            if (Saved)
+            {
+                del = Ui.SmallButton("Supprimer", "Supprime ce plan pour toute l'équipe");
+                del.Margin = new Thickness(12, 0, 0, 0);
+                bool sure = false;
+                del.Click += (s, e) =>
+                {
+                    if (!sure) { sure = true; del.Content = "Supprimer pour toute l'équipe ?"; del.Foreground = Ui.Red; return; }
+                    StrategyEngine.Delete(_plan.Id);
+                    _plan.Id = null;
+                    RefreshPlans();
+                    Later(Rebuild);
+                };
+                del.LostKeyboardFocus += (s, e) => { sure = false; del.Content = "Supprimer"; del.ClearValue(ForegroundProperty); };
+            }
+            Ui.Row(c, "Nom", "Sous un autre nom, Enregistrer crée un nouveau plan et garde l'ancien.", name, del);
+
+            c = Ui.Section(_body, "Course", null);
             var circuits = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in _drivers)
                 foreach (var s in d.Sessions) circuits.Add(s.TrackDisplayName + "  ·  " + LmuCategoryStyle.GetShortName(s.CarClass));
-            var cb = new ComboBox { Height = 26, FontSize = 12.5, MaxDropDownHeight = 420, Width = 330 };
-            foreach (var c in circuits) cb.Items.Add(c);
+            var cb = new ComboBox { Height = 28, FontSize = 13, MaxDropDownHeight = 420, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var x in circuits) cb.Items.Add(x);
             cb.SelectedItem = _plan.Circuit + "  ·  " + _plan.ClassLabel;
             cb.SelectionChanged += (s, e) =>
             {
@@ -225,71 +254,119 @@ namespace User.TeamPace
                 var parts = ((string)cb.SelectedItem).Split(new[] { "  ·  " }, StringSplitOptions.None);
                 _plan.Circuit = parts[0]; _plan.ClassLabel = parts[1];
                 _plan.Overrides.Clear();
-                Dispatcher.BeginInvoke(new Action(Remeasure));
+                Later(Remeasure);
             };
-            wrap.Children.Add(Field("Circuit · catégorie", cb));
-            wrap.Children.Add(Field("Durée (h:mm)", Box(string.Format("{0}:{1:00}", _plan.DurationMin / 60, _plan.DurationMin % 60), v =>
+            Ui.Row(c, "Circuit et catégorie", null, cb, null);
+            Field(c, "Durée", null, string.Format("{0}:{1:00}", _plan.DurationMin / 60, _plan.DurationMin % 60), "h:mm", v =>
             {
                 var p = v.Split(':');
                 int h, m = 0;
-                if (!int.TryParse(p[0], out h) || (p.Length > 1 && !int.TryParse(p[1], out m))) return false;
+                if (!int.TryParse(p[0], out h) || (p.Length > 1 && !int.TryParse(p[1], out m)) || h * 60 + m <= 0) return false;
                 _plan.DurationMin = h * 60 + m;
-                return _plan.DurationMin > 0;
-            }, null, 70)));
-            wrap.Children.Add(Field("Qualif roulée (min)", Box(_plan.QualiMin > 0 ? _plan.QualiMin.ToString() : "", v =>
-            {
-                int n = 0;
-                if (v.Trim().Length > 0 && (!int.TryParse(v.Trim(), out n) || n < 0)) return false;
-                _plan.QualiMin = n;
                 return true;
-            }, "Temps passé en piste en qualif. Ses pneus (arrêt 0) s'usent pendant la qualif ;\nl'arrêt 1 met les pneus du départ de la course. Vide = pas de qualif.", 60)));
-            wrap.Children.Add(Field("Départ", Box(_plan.StartClock ?? "", v => { _plan.StartClock = v.Trim(); return true; }, "ex. 20:00, pour afficher l'heure de chaque arrêt", 70)));
-            wrap.Children.Add(Field("Pneus disponibles", Box(_plan.TyresAvailable.ToString(), v => { int n; if (!int.TryParse(v, out n) || n < 4) return false; _plan.TyresAvailable = n; return true; }, "Nombre de pneus pour la qualif et la course, ceux du départ compris (20 = 5 trains)", 60)));
-            wrap.Children.Add(Field("Réservoir (L)", Box(_plan.TankL.ToString(Inv), v => { double n; if (!double.TryParse(v.Replace(',', '.'), NumberStyles.Float, Inv, out n) || n < 1) return false; _plan.TankL = n; return true; }, null, 60)));
-            wrap.Children.Add(Field("Relais maxi (min)", Box(_plan.MaxStintMin > 0 ? _plan.MaxStintMin.ToString() : "", v => { int n = 0; if (v.Trim().Length > 0 && !int.TryParse(v, out n)) return false; _plan.MaxStintMin = n; return true; }, "vide = selon le réservoir et l'énergie", 60)));
-            wrap.Children.Add(Field("Conduite mini / pilote (min)", Box(_plan.MinDriveMin > 0 ? _plan.MinDriveMin.ToString() : "", v => { int n = 0; if (v.Trim().Length > 0 && !int.TryParse(v, out n)) return false; _plan.MinDriveMin = n; return true; }, "vide = pas de règle", 60)));
+            });
+            Field(c, "Heure de départ", "Pour afficher l'heure de chaque arrêt. Vide : le temps de course.", _plan.StartClock ?? "", "ex. 20:00", v =>
+            {
+                TimeSpan at;
+                if (v.Trim().Length == 0) { _plan.StartClock = ""; return true; }
+                if (!StrategyPlan.TryClock(v, out at)) return false;
+                _plan.StartClock = at.ToString(@"hh\:mm");   // the only form older versions read
+                return true;
+            });
+            Field(c, "Qualif", "Temps passé en piste en qualif. Ses pneus (arrêt 0) s'usent pendant la qualif ; l'arrêt 1 met ceux du départ de la course. Vide : pas de qualif.",
+                  Optional(_plan.QualiMin), "min en piste", v => Whole(v, n => _plan.QualiMin = n));
 
-            var team = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 18, 6) };
+            c = Ui.Section(_body, "Voiture et règles", null);
+            Field(c, "Réservoir", null, _plan.TankL.ToString(Inv), "L", v => { double n; if (!double.TryParse(v.Replace(',', '.'), NumberStyles.Float, Inv, out n) || n < 1) return false; _plan.TankL = n; return true; }, Remeasure);
+            Field(c, "Pneus disponibles", "Pour la qualif et la course, ceux du départ compris : 20 pneus font 5 trains.", _plan.TyresAvailable.ToString(), "pneus", v => { int n; if (!int.TryParse(v, out n) || n < 4) return false; _plan.TyresAvailable = n; return true; });
+            Field(c, "Relais maximum", "Vide : selon le réservoir et l'énergie.", Optional(_plan.MaxStintMin), "min", v => Whole(v, n => _plan.MaxStintMin = n));
+            Field(c, "Conduite minimum", "Temps que chaque pilote doit conduire. Vide : pas de règle.", Optional(_plan.MinDriveMin), "min par pilote", v => Whole(v, n => _plan.MinDriveMin = n));
+
+            c = Ui.Section(_body, "Pilotes", "Ceux qui participent à la course, parmi les pilotes affichés en haut de la fenêtre.");
+            var team = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             foreach (var d in _drivers)
             {
                 var key = d.Name;
-                var check = new CheckBox { IsChecked = _plan.Drivers.Contains(key), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0), ToolTip = "Pilote de la course" };
-                check.Checked += (s, e) => { if (_building) return; if (!_plan.Drivers.Contains(key)) _plan.Drivers.Add(key); Rebuild(); };
-                check.Unchecked += (s, e) => { if (_building) return; _plan.Drivers.Remove(key); Rebuild(); };
-                team.Children.Add(check);
-                team.Children.Add(Ui.T(d.Name + "   ", 13, Ui.Light(d.Brush), FontWeights.SemiBold));
+                var label = new StackPanel { Orientation = Orientation.Horizontal };
+                label.Children.Add(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(4.5), Background = d.Brush, Margin = new Thickness(0, 1, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+                label.Children.Add(Ui.T(key, 13, Ui.Text));
+                var chip = new ToggleButton { Content = label, IsChecked = _plan.Drivers.Contains(key), Margin = new Thickness(0, 0, 6, 6) };
+                chip.SetResourceReference(StyleProperty, "ChipToggle");
+                chip.Click += (s, e) =>
+                {
+                    _plan.Drivers.Remove(key);
+                    if (chip.IsChecked == true) _plan.Drivers.Add(key);
+                    Later(Rebuild);
+                };
+                team.Children.Add(chip);
             }
-            wrap.Children.Add(Field("Pilotes", team));
-            var c2 = Card(wrap);
-            c2.Margin = new Thickness(0, 0, 0, 10);
-            return c2;
+            c.Children.Add(team);
+            MissingDrivers(c);
         }
 
-        private UIElement Kpis(StrategyEngine.Simulation sim)
+        private void MissingDrivers(Panel host)
         {
-            var kpis = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 10) };
-            kpis.Children.Add(Kpi("TOURS PRÉVUS", sim.Laps.ToString()));
-            kpis.Children.Add(Kpi("ARRÊTS", sim.Stops.Count.ToString()));
-            kpis.Children.Add(Kpi("TEMPS AUX STANDS", Duration(sim.PitLoss)));
-            kpis.Children.Add(Kpi("PNEUS UTILISÉS", string.Format("{0} / {1}", sim.TyresUsed, _plan.TyresAvailable)));
-            var driving = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var k in _plan.Drivers)
+            foreach (var n in _plan.Drivers)
+                if (!_drivers.Exists(d => d.Name == n)) host.Children.Add(Warning(string.Format("{0} fait partie de ce plan mais n'est pas affiché : ajoutez-le avec « + Ajouter un pilote… » pour l'inclure.", n)));
+        }
+
+        private static string Optional(int n) { return n > 0 ? n.ToString() : ""; }
+
+        private static bool Whole(string text, Action<int> set)
+        {
+            int n = 0;
+            if (text.Trim().Length > 0 && (!int.TryParse(text.Trim(), out n) || n < 0)) return false;
+            set(n);
+            return true;
+        }
+
+        private void Field(Panel card, string label, string help, string value, string unit, Func<string, bool> apply, Action then = null)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var box = Box(value, 70);
+            OnEdit(box, apply, then ?? Rebuild);
+            line.Children.Add(box);
+            line.Children.Add(Ui.T("  " + unit, 13, Ui.Muted));
+            Ui.Row(card, label, help, line, null);
+        }
+
+        // ═══ Déroulé ══════════════════════════════════════════════════════════
+
+        private void Stints()
+        {
+            var sim = _sim;
+            _body.Children.Add(Ui.PanelTitle("Déroulé", string.Format("{0} · {1} · {2}", _plan.Circuit, _plan.ClassLabel, _setupState.Text), sim.Stints.Count > 0 ? Figures(sim) : null));
+            MissingDrivers(_body);
+            if (sim.Stints.Count == 0)
             {
-                var d = _drivers.Find(x => x.Name == k);
-                double t; sim.Driving.TryGetValue(k, out t);
-                if (d == null) continue;
-                var v = Ui.T(Fmt.TotalTime(TimeSpan.FromSeconds(t)) + "  ", 17, Ui.Light(d.Brush), FontWeights.SemiBold);
-                v.ToolTip = d.Name;
-                driving.Children.Add(v);
+                foreach (var x in sim.Warnings) _body.Children.Add(Warning(x));
+                return;
             }
-            var dk = new StackPanel();
-            dk.Children.Add(Ui.T("CONDUITE", 11, Ui.Muted));
-            dk.Children.Add(driving);
-            var dkc = Ui.Card(dk); dkc.Margin = new Thickness(0, 0, 8, 0);
-            kpis.Children.Add(dkc);
-            int longest = sim.Stints.Max(s => s.Laps);
-            kpis.Children.Add(Kpi("RELAIS LE PLUS LONG", longest + " tours"));
-            return kpis;
+            bool exists = _selectedStop >= 0 ? _selectedStop < sim.Stops.Count : _selectedStop <= -10 && sim.Quali != null;
+            if (!exists) _selectedStop = sim.Stops.Count > 0 ? 0 : sim.Quali != null ? -10 : -1;
+
+            foreach (var x in sim.Warnings) _body.Children.Add(Warning(x));
+            _body.Children.Add(Timeline(sim));
+            if (_selectedStop == -1) { _body.Children.Add(Ui.T("Aucun arrêt nécessaire.", 13, Ui.Muted)); return; }
+            _body.Children.Add(_selectedStop >= 0 ? StopPanel(sim, _selectedStop) : PrePanel(sim, -10 - _selectedStop));
+            _body.Children.Add(StopTable(sim));
+        }
+
+        private UIElement Figures(StrategyEngine.Simulation sim)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            Action<string, string> add = (value, label) =>
+            {
+                var f = new StackPanel { Margin = new Thickness(28, 0, 0, 0) };
+                f.Children.Add(Ui.T(value, 20, Ui.Text, FontWeights.SemiBold));
+                f.Children.Add(Ui.T(label, 12, Ui.Muted));
+                p.Children.Add(f);
+            };
+            add(sim.Laps.ToString(), "tours");
+            add(sim.Stops.Count.ToString(), sim.Stops.Count > 1 ? "arrêts" : "arrêt");
+            add(Duration(sim.PitLoss), "aux stands");
+            add(string.Format("{0} / {1}", sim.TyresUsed, _plan.TyresAvailable), "pneus utilisés");
+            return p;
         }
 
         // ─── Timeline: stints and stops, edited in place ──────────────────────
@@ -299,18 +376,18 @@ namespace User.TeamPace
         private UIElement Timeline(StrategyEngine.Simulation sim)
         {
             var panel = new StackPanel();
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
             var chips = new StackPanel { Orientation = Orientation.Horizontal };
-            chips.Children.Add(Ui.T("Glisser sur un relais : ", 12, Ui.Muted));
             foreach (var k in _plan.Drivers)
             {
                 var d = _drivers.Find(x => x.Name == k);
                 if (d == null) continue;
+                double time; sim.Driving.TryGetValue(k, out time);
                 var chip = new Border
                 {
                     BorderBrush = d.Brush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(10, 2, 10, 2),
-                    Margin = new Thickness(0, 0, 6, 0), Background = Ui.Tint(d.Brush, 40), Cursor = Cursors.SizeAll,
-                    Child = Ui.T(d.Name, 12.5, Brushes.White, FontWeights.SemiBold), ToolTip = "Glisser ce pilote sur un relais pour qu'il le prenne",
+                    Margin = new Thickness(6, 0, 0, 0), Background = Ui.Tint(d.Brush, 40), Cursor = Cursors.SizeAll,
+                    Child = Ui.T(d.Name + "  ·  " + Fmt.TotalTime(TimeSpan.FromSeconds(time)), 12.5, Brushes.White, FontWeights.SemiBold), ToolTip = "Son temps de conduite. Glissez ce pilote sur un relais pour qu'il le prenne.",
                 };
                 var driverName = d.Name;
                 chip.MouseMove += (s, e) => { if (e.LeftButton == MouseButtonState.Pressed) DragDrop.DoDragDrop(chip, driverName, DragDropEffects.Copy); };
@@ -318,7 +395,10 @@ namespace User.TeamPace
             }
             DockPanel.SetDock(chips, Dock.Right);
             head.Children.Add(chips);
-            head.Children.Add(Title("Déroulé de la course", null));
+            var name0 = new StackPanel { Orientation = Orientation.Horizontal };
+            name0.Children.Add(Ui.T("Relais", 14, Ui.Text, FontWeights.SemiBold));
+            name0.Children.Add(Ui.HelpMark("Glissez un arrêt pour le changer de tour, cliquez dessus pour le régler. Glissez un pilote sur un relais, ou cliquez sur le relais, pour changer qui conduit."));
+            head.Children.Add(name0);
             panel.Children.Add(head);
 
             // Hour ticks
@@ -330,7 +410,7 @@ namespace User.TeamPace
             {
                 double w = h < hours ? 3600 : total - hours * 3600;
                 ticks.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, w), GridUnitType.Star) });
-                var t = Ui.T(h + " h", 11.5, Ui.Faint);
+                var t = Ui.T(w >= total / 40 ? h + " h" : "", 11.5, Ui.Faint);   // no room at the very end
                 Grid.SetColumn(t, h);
                 ticks.Children.Add(t);
                 used += w;
@@ -405,8 +485,8 @@ namespace User.TeamPace
                 }
             }
             panel.Children.Add(line);
-            var c = Card(panel);
-            c.Margin = new Thickness(0, 0, 0, 10);
+            var c = Ui.Card(panel, new Thickness(16, 12, 16, 14));
+            c.Margin = new Thickness(0, 0, 0, 12);
             return c;
         }
 
@@ -432,7 +512,7 @@ namespace User.TeamPace
             box.Drop += (s, e) =>
             {
                 var name = e.Data.GetData(typeof(string)) as string;
-                if (name != null) { _plan.QualiDriver = name; Dispatcher.BeginInvoke(new Action(Rebuild)); }
+                if (name != null) { _plan.QualiDriver = name; Later(Rebuild); }
             };
             box.MouseLeftButtonUp += (s, e) =>
             {
@@ -443,7 +523,7 @@ namespace User.TeamPace
                     if (dv == null) continue;
                     var item = new MenuItem { Header = dv.Name, IsChecked = dv.Name == q.Driver };
                     var nm = dv.Name;
-                    item.Click += (a, b) => { _plan.QualiDriver = nm; Dispatcher.BeginInvoke(new Action(Rebuild)); };
+                    item.Click += (a, b) => { _plan.QualiDriver = nm; Later(Rebuild); };
                     menu.Items.Add(item);
                 }
                 menu.PlacementTarget = box;
@@ -465,7 +545,7 @@ namespace User.TeamPace
                                         Foreground = selected ? Ui.Frozen(Color.FromRgb(0x22, 0x23, 0x28)) : StopBrush },
                 ToolTip = number == 0 ? "Arrêt 0 · pneus de la qualif\nClic pour le régler" : "Arrêt 1 · pneus du départ de la course\nClic pour le régler",
             };
-            marker.MouseLeftButtonUp += (s, e) => { _selectedStop = -10 - number; Dispatcher.BeginInvoke(new Action(Rebuild)); e.Handled = true; };
+            marker.MouseLeftButtonUp += (s, e) => { _selectedStop = -10 - number; Later(Rebuild); e.Handled = true; };
             Grid.SetColumn(marker, col);
             return marker;
         }
@@ -476,7 +556,7 @@ namespace User.TeamPace
             for (int k = 0; k < sim.Stints.Count; k++) list.Add(sim.Stints[k].Driver);
             list[stint] = name;
             _plan.StintDrivers = list;
-            Dispatcher.BeginInvoke(new Action(Rebuild));
+            Later(Rebuild);
         }
 
         /// <summary>A stop between two stints: click to select it, drag it to move it to another lap.</summary>
@@ -512,15 +592,9 @@ namespace User.TeamPace
             {
                 if (!marker.IsMouseCaptured) return;
                 marker.ReleaseMouseCapture();
-                if (dragging && target > 0 && target != stop.Lap)
-                {
-                    while (_plan.StopLaps.Count <= index) _plan.StopLaps.Add(-1);
-                    _plan.StopLaps[index] = target;
-                    // The following stops find their place again from there
-                    for (int k = index + 1; k < _plan.StopLaps.Count; k++) if (_plan.StopLaps[k] > 0 && _plan.StopLaps[k] <= target) _plan.StopLaps[k] = -1;
-                }
+                if (dragging && target > 0 && target != stop.Lap) MoveStop(index, target);
                 _selectedStop = index;
-                Dispatcher.BeginInvoke(new Action(Rebuild));
+                Later(Rebuild);
                 e.Handled = true;
             };
             return marker;
@@ -544,122 +618,155 @@ namespace User.TeamPace
             return last != null ? last.FirstLap + last.Stint.Laps - 1 : 0;
         }
 
-        // ─── One card per stop ────────────────────────────────────────────────
-
-        private UIElement StopCards(StrategyEngine.Simulation sim)
+        /// <summary>A stop moved to another lap (-1: where the tank says); the following ones find their place again from there.</summary>
+        private void MoveStop(int index, int lap)
         {
-            int pre = sim.Quali != null ? 2 : 0;
-            if (sim.Stops.Count + pre == 0) return Ui.T("Aucun arrêt nécessaire.", 13, Ui.Muted);
-            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = Math.Min(4, sim.Stops.Count + pre) };
-            for (int n = 0; n < pre; n++) grid.Children.Add(PreCard(sim, n));
-            for (int i = 0; i < sim.Stops.Count; i++) grid.Children.Add(StopCard(sim, i));
-            return grid;
+            while (_plan.StopLaps.Count <= index) _plan.StopLaps.Add(-1);
+            _plan.StopLaps[index] = lap;
+            if (lap > 0) for (int k = index + 1; k < _plan.StopLaps.Count; k++) if (_plan.StopLaps[k] > 0 && _plan.StopLaps[k] <= lap) _plan.StopLaps[k] = -1;
         }
 
-        /// <summary>Stop 0 (the qualifying tyres) or stop 1 (the tyres the race starts on).</summary>
-        private UIElement PreCard(StrategyEngine.Simulation sim, int n)
+        // ─── The stop picked ──────────────────────────────────────────────────
+
+        /// <summary>Settings on the left, the tyres on the right.</summary>
+        private static UIElement StopCard(string title, string note, StackPanel rows, FrameworkElement tyres)
         {
-            var q = sim.Quali;
-            var s = n == 0 ? q.Stop0 : q.Stop1;
             var p = new StackPanel();
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var when = Ui.T(n == 0 ? "avant la qualif" : "avant la course", 12.5, Ui.Muted);
-            DockPanel.SetDock(when, Dock.Right);
-            head.Children.Add(when);
-            head.Children.Add(Ui.T("Arrêt " + n, 15, Ui.Text, FontWeights.Bold));
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var right = Ui.T(note, 13, Ui.Muted);
+            DockPanel.SetDock(right, Dock.Right);
+            head.Children.Add(right);
+            head.Children.Add(Ui.T(title, 14, Ui.Text, FontWeights.SemiBold));
             p.Children.Add(head);
-            p.Children.Add(Line("Pneus", TyrePicker(s, n == 1, w =>
-            {
-                if (n == 0) _plan.QualiWheels = w; else _plan.GridWheels = w;
-                Dispatcher.BeginInvoke(new Action(Rebuild));
-            })));
-            var d = _drivers.Find(x => x.Name == s.NextDriver);
-            var who = Ui.T(n == 0 ? string.Format("{0} · ≈ {1} tours", s.NextDriver, q.Laps) : s.NextDriver, 13, d != null ? Ui.Light(d.Brush) : Ui.Text, FontWeights.SemiBold);
-            p.Children.Add(Line(n == 0 ? "Qualif" : "Départ", who));
-            if (n == 1) p.Children.Add(Line(sim.EnergyMode ? "Énergie" : "Essence", Ui.T(sim.EnergyMode ? "100 % au départ" : "plein au départ", 13, Ui.Text)));
-            var foot = Ui.T(n == 0 ? (s.Tyres > 0 ? string.Format("{0} pneu{1} du stock", s.Tyres, s.Tyres > 1 ? "s" : "") : "aucun pneu du stock")
-                                   : string.Format(Inv, "usure en fin de qualif : {0:0} % au plus", s.WearIn.Max()), 12.5, Ui.Muted);
-            p.Children.Add(new Border { BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot, Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(0, 6, 0, 0) });
-            var card = new Border
-            {
-                Background = Ui.Panel, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 10, 10), Child = p,
-                BorderBrush = _selectedStop == -10 - n ? StopBrush : Brushes.Transparent, BorderThickness = new Thickness(1),
-            };
-            card.MouseLeftButtonDown += (snd, e) => { if (_selectedStop != -10 - n) { _selectedStop = -10 - n; Dispatcher.BeginInvoke(new Action(Rebuild)); } };
-            return card;
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 520 });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+            g.Children.Add(rows);
+            tyres.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(tyres, 1);
+            g.Children.Add(tyres);
+            p.Children.Add(g);
+            return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7), Padding = new Thickness(16, 12, 16, 14), Margin = new Thickness(0, 0, 0, 12),
+                                BorderBrush = StopBrush, BorderThickness = new Thickness(3, 0, 0, 0), Child = p };
         }
 
-        private UIElement StopCard(StrategyEngine.Simulation sim, int i)
+        private UIElement StopPanel(StrategyEngine.Simulation sim, int i)
         {
             var s = sim.Stops[i];
-            bool last = i == sim.Stops.Count - 1;
-            var p = new StackPanel();
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-            var when = Ui.T(Clock(s.At), 12.5, Ui.Muted);
-            DockPanel.SetDock(when, Dock.Right);
-            head.Children.Add(when);
-            head.Children.Add(Ui.T(string.Format("Arrêt {0} · T{1}", i + sim.FirstStop, s.Lap), 15, Ui.Text, FontWeights.Bold));
-            p.Children.Add(head);
-
-            p.Children.Add(Line(sim.EnergyMode ? "Énergie" : "Essence", LevelBox(i, s, last, sim.EnergyMode)));
-            p.Children.Add(Line("Pneus", TyrePicker(s, true, w =>
+            var rows = new StackPanel();
+            var lap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var box = Box(s.Lap.ToString(), 60);
+            box.HorizontalContentAlignment = HorizontalAlignment.Right;
+            if (s.LapChosen) { box.BorderBrush = Ui.Amber; box.FontWeight = FontWeights.Bold; }
+            OnEdit(box, v =>
+            {
+                int n = -1;
+                if (v.Trim().Length > 0 && (!int.TryParse(v.Trim(), out n) || n < 1)) return false;
+                MoveStop(i, n);
+                return true;
+            }, Rebuild);
+            lap.Children.Add(box);
+            if (s.LapChosen) lap.Children.Add(Auto("Revenir au tour automatique", () => MoveStop(i, -1)));
+            lap.Children.Add(Ui.T("   vers " + Clock(s.At), 12.5, Ui.Muted));
+            Ui.Row(rows, "Tour", "Vous pouvez aussi glisser l'arrêt sur la frise. Vide : le plus tard possible.", lap, null);
+            Ui.Row(rows, sim.EnergyMode ? "Énergie en sortie" : "Essence en sortie", "Le niveau demandé dans le menu des stands de LMU. Vide : le plein, ou juste ce qu'il faut pour finir au dernier arrêt.",
+                   LevelBox(i, s, i == sim.Stops.Count - 1, sim.EnergyMode), null);
+            Ui.Row(rows, "Pilote suivant", null, DriverBox(s.NextDriver, name => SetDriver(sim, i + 1, name)), null);
+            return StopCard("Arrêt " + (i + sim.FirstStop), string.Format(Inv, "immobilisé {0:0} s  ·  {1:0} s perdues, voie des stands comprise", s.Stopped, s.Lost), rows, TyrePicker(s, true, w =>
             {
                 while (_plan.StopWheels.Count <= i) _plan.StopWheels.Add(-1);
                 while (_plan.StopTyres.Count <= i) _plan.StopTyres.Add(-1);
                 _plan.StopWheels[i] = w;
                 _plan.StopTyres[i] = w < 0 ? -1 : StrategyEngine.Count(w);   // read by older versions
-                Dispatcher.BeginInvoke(new Action(Rebuild));
-            })));
-            var prev = i < sim.Stints.Count ? sim.Stints[i].Driver : "";
-            var next = _drivers.Find(x => x.Name == s.NextDriver);
-            var relay = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-            if (prev == s.NextDriver) relay.Inlines.Add(new System.Windows.Documents.Run("même pilote (" + prev + ")") { Foreground = Ui.Muted });
+                Later(Rebuild);
+            }));
+        }
+
+        /// <summary>Stop 0 (the qualifying tyres) or stop 1 (the tyres the race starts on).</summary>
+        private UIElement PrePanel(StrategyEngine.Simulation sim, int n)
+        {
+            var q = sim.Quali;
+            var s = n == 0 ? q.Stop0 : q.Stop1;
+            var rows = new StackPanel();
+            if (n == 0)
+            {
+                Ui.Row(rows, "Pilote de la qualif", null, DriverBox(q.Driver, name => { _plan.QualiDriver = name; Later(Rebuild); }), null);
+                Ui.Row(rows, "Qualif", null, Ui.T(string.Format("{0} min, environ {1} tours", _plan.QualiMin, q.Laps), 13, Ui.Muted), null);
+            }
             else
             {
-                relay.Inlines.Add(new System.Windows.Documents.Run(prev + " → ") { Foreground = Ui.Text });
-                relay.Inlines.Add(new System.Windows.Documents.Run(s.NextDriver) { Foreground = next != null ? Ui.Light(next.Brush) : Ui.Text, FontWeight = FontWeights.Bold });
+                Ui.Row(rows, "Pilote du départ", null, DriverBox(s.NextDriver, name => SetDriver(sim, 0, name)), null);
+                Ui.Row(rows, sim.EnergyMode ? "Énergie" : "Essence", null, Ui.T(sim.EnergyMode ? "100 % au départ" : "plein au départ", 13, Ui.Muted), null);
             }
-            p.Children.Add(Line("Relais", relay));
-            if (s.LapChosen)
+            string note = n == 1 ? string.Format(Inv, "usure en fin de qualif : {0:0} % au plus", s.WearIn.Max()) : s.Tyres > 0 ? string.Format("{0} pneu{1} du stock", s.Tyres, s.Tyres > 1 ? "s" : "") : "aucun pneu du stock";
+            return StopCard(n == 0 ? "Arrêt 0, avant la qualif" : "Arrêt 1, avant la course", note, rows, TyrePicker(s, n == 1, w =>
             {
-                var reset = Ui.T("déplacé à la main · remettre en automatique", 11.5, Ui.Link);
-                reset.Cursor = Cursors.Hand;
-                reset.MouseLeftButtonDown += (snd, e) =>
-                {
-                    if (i < _plan.StopLaps.Count) _plan.StopLaps[i] = -1;
-                    Dispatcher.BeginInvoke(new Action(Rebuild));
-                    e.Handled = true;
-                };
-                p.Children.Add(reset);
-            }
-            var foot = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var lost = Ui.T(string.Format(Inv, "perdu +{0:0} s", s.Lost), 13, Ui.Red);
-            lost.ToolTip = "Voie des stands comprise";
-            DockPanel.SetDock(lost, Dock.Right);
-            foot.Children.Add(lost);
-            foot.Children.Add(Ui.T(string.Format(Inv, "arrêt {0:0} s", s.Stopped), 13, Ui.Text));
-            p.Children.Add(new Border { BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = foot, Margin = new Thickness(0, 4, 0, 0) });
-
-            var card = new Border
-            {
-                Background = Ui.Panel, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 10, 10), Child = p,
-                BorderBrush = i == _selectedStop ? StopBrush : Brushes.Transparent, BorderThickness = new Thickness(1),
-            };
-            card.MouseLeftButtonDown += (snd, e) => { if (_selectedStop != i) { _selectedStop = i; Dispatcher.BeginInvoke(new Action(Rebuild)); } };
-            return card;
+                if (n == 0) _plan.QualiWheels = w; else _plan.GridWheels = w;
+                Later(Rebuild);
+            }));
         }
 
-        private static UIElement Line(string label, FrameworkElement value)
+        private ComboBox DriverBox(string current, Action<string> set)
         {
-            var d = new DockPanel { Margin = new Thickness(0, 2, 0, 2), MinHeight = 26 };
-            var l = Ui.T(label, 12.5, Ui.Muted);
-            l.Width = 76;
-            DockPanel.SetDock(l, Dock.Left);
-            d.Children.Add(l);
-            value.HorizontalAlignment = HorizontalAlignment.Right;
-            d.Children.Add(value);
-            return d;
+            var cb = new ComboBox { Height = 28, Width = 220, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var k in _plan.Drivers) if (_drivers.Exists(d => d.Name == k)) cb.Items.Add(k);
+            cb.SelectedItem = current;
+            cb.SelectionChanged += (s, e) => { if (!_building && cb.SelectedItem != null) set((string)cb.SelectedItem); };
+            return cb;
         }
+
+        private TextBlock Auto(string tip, Action reset)
+        {
+            var t = Ui.T("  auto", 12, Ui.Link);
+            t.Cursor = Cursors.Hand;
+            t.ToolTip = tip;
+            t.MouseLeftButtonDown += (s, e) => { reset(); Later(Rebuild); e.Handled = true; };
+            return t;
+        }
+
+        // ─── All the stops, one line each ─────────────────────────────────────
+
+        private UIElement StopTable(StrategyEngine.Simulation sim)
+        {
+            var table = new StackPanel();
+            var widths = new[] { 0.8, 0.9, 1.0, 1.0, 1.4, 2.0, 0.9 };
+            Func<string[], int, Border> row = (cells, key) =>
+            {
+                bool head = key == -1, on = key == _selectedStop && !head;
+                var g = new Grid { MinHeight = head ? 28 : 32 };
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(widths[i], GridUnitType.Star) });
+                    var d = i == 5 && !head ? _drivers.Find(x => x.Name == cells[i]) : null;
+                    var t = Ui.T(cells[i], head ? 12 : 13, head ? Ui.Faint : d != null ? Ui.Light(d.Brush) : i == 0 && on ? StopBrush : Ui.Text, i == 0 && !head ? FontWeights.Bold : FontWeights.Normal);
+                    t.Margin = new Thickness(i == 0 ? 16 : 8, 0, i == cells.Length - 1 ? 16 : 8, 0);
+                    if (i == cells.Length - 1) t.HorizontalAlignment = HorizontalAlignment.Right;
+                    Grid.SetColumn(t, i);
+                    g.Children.Add(t);
+                }
+                var b = new Border { Child = g, Background = on ? Ui.Selected : head ? Ui.HeaderBg : Brushes.Transparent, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1) };
+                if (head) return b;
+                b.Cursor = Cursors.Hand;
+                if (!on) { b.MouseEnter += (s, e) => b.Background = Ui.Hover; b.MouseLeave += (s, e) => b.Background = Brushes.Transparent; }
+                b.MouseLeftButtonUp += (s, e) => { if (_selectedStop != key) { _selectedStop = key; Later(Rebuild); } };
+                return b;
+            };
+            table.Children.Add(row(new[] { "Arrêt", "Tour", ClockGiven ? "Heure" : "Temps", sim.EnergyMode ? "Énergie" : "Essence", "Pneus", "Pilote suivant", "Perdu" }, -1));
+            string unit = sim.EnergyMode ? " %" : " L";
+            if (sim.Quali != null)
+            {
+                table.Children.Add(row(new[] { "0", "qualif", "", "", StrategyEngine.WheelsLabel(sim.Quali.Stop0.Wheels), sim.Quali.Driver, "" }, -10));
+                table.Children.Add(row(new[] { "1", "départ", "", "", StrategyEngine.WheelsLabel(sim.Quali.Stop1.Wheels), sim.Quali.Stop1.NextDriver, "" }, -11));
+            }
+            for (int i = 0; i < sim.Stops.Count; i++)
+            {
+                var s = sim.Stops[i];
+                table.Children.Add(row(new[] { (i + sim.FirstStop).ToString(), s.Lap.ToString(), Clock(s.At), s.Level.ToString("0", Inv) + unit, StrategyEngine.WheelsLabel(s.Wheels), s.NextDriver, s.Lost.ToString("0", Inv) + " s" }, i));
+            }
+            return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7), Child = table, ClipToBounds = true };
+        }
+
+        private static bool ClockGiven { get { TimeSpan t; return StrategyPlan.TryClock(_plan.StartClock, out t); } }
 
         private static readonly string[] WheelNames = { "Avant gauche", "Avant droit", "Arrière gauche", "Arrière droit" };
         private static readonly Brush NewTyre = Ui.Frozen(Color.FromRgb(0x42, 0xA5, 0xF5));
@@ -744,30 +851,20 @@ namespace User.TeamPace
         private FrameworkElement LevelBox(int stop, StrategyEngine.StopPlan s, bool last, bool energy)
         {
             string unit = energy ? "%" : "L";
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var added = Ui.T(string.Format(Inv, "+{0:0} {1}  ", energy ? s.EnergyPct : s.FuelL, unit), 12, Ui.Faint);
-            added.ToolTip = energy ? string.Format(Inv, "Remis à l'arrêt : +{0:0} % d'énergie, environ {1:0} L d'essence", s.EnergyPct, s.FuelL) : "Remis à l'arrêt";
-            row.Children.Add(added);
-            var box = new TextBox
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var box = Box(string.Format(Inv, "{0:0}", s.Level), 60);
+            box.HorizontalContentAlignment = HorizontalAlignment.Right;
+            box.ToolTip = string.Format("Vide = automatique : {0}.", last ? "juste ce qu'il faut jusqu'au drapeau" : "le plein");
+            if (s.FuelChosen) { box.FontWeight = FontWeights.Bold; box.BorderBrush = Ui.Amber; }
+            OnEdit(box, text =>
             {
-                Width = 52, Height = 24, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Right,
-                Text = string.Format(Inv, "{0:0}", s.Level), FontWeight = s.FuelChosen ? FontWeights.Bold : FontWeights.Normal,
-                BorderBrush = s.FuelChosen ? Ui.Amber : Ui.Frozen(Color.FromArgb(70, 255, 255, 255)), BorderThickness = new Thickness(s.FuelChosen ? 2 : 1),
-                ToolTip = string.Format("Niveau à la sortie des stands, comme dans le menu des stands de LMU.\nVide = automatique : {0}.", last ? "juste ce qu'il faut jusqu'au drapeau" : "le plein"),
-            };
-            Action apply = () =>
-            {
-                if (_building) return;
-                var text = (box.Text ?? "").Replace("%", "").Replace("L", "").Replace(',', '.').Trim();
+                text = text.Replace("%", "").Replace("L", "").Replace(',', '.').Trim();
                 double v = -1;
-                if (text.Length > 0 && (!double.TryParse(text, NumberStyles.Float, Inv, out v) || v < 0)) { box.BorderBrush = Ui.Red; return; }
-                if (text.Length > 0 && !s.FuelChosen && Math.Abs(v - s.Level) < 0.5) return;   // the automatic value, untouched
+                if (text.Length > 0 && (!double.TryParse(text, NumberStyles.Float, Inv, out v) || v < 0)) return false;
                 while (_plan.StopLevel.Count <= stop) _plan.StopLevel.Add(-1);
                 _plan.StopLevel[stop] = v;
-                Dispatcher.BeginInvoke(new Action(Rebuild));
-            };
-            box.LostFocus += (snd, e) => apply();
-            box.KeyDown += (snd, e) => { if (e.Key == Key.Enter) { apply(); Keyboard.ClearFocus(); } };
+                return true;
+            }, Rebuild);
             row.Children.Add(box);
             row.Children.Add(Ui.T(" " + unit, 13, Ui.Muted));
             if (s.FuelChosen)
@@ -778,14 +875,18 @@ namespace User.TeamPace
                 reset.MouseLeftButtonDown += (snd, e) =>
                 {
                     if (stop < _plan.StopLevel.Count) _plan.StopLevel[stop] = -1;
-                    Dispatcher.BeginInvoke(new Action(Rebuild));
+                    Later(Rebuild);
                     e.Handled = true;
                 };
                 row.Children.Add(reset);
             }
+            var added = Ui.T(string.Format(Inv, "   +{0:0} {1} à l'arrêt", energy ? s.EnergyPct : s.FuelL, unit), 12.5, Ui.Muted);
+            if (energy) added.ToolTip = string.Format(Inv, "Environ {0:0} L d'essence", s.FuelL);
+            row.Children.Add(added);
             return row;
         }
 
+        // ═══ Analyse de course ════════════════════════════════════════════════
 
         /// <summary>Races run on this circuit and category by the displayed drivers, one per race.</summary>
         private List<LmuSessionRecord> Races()
@@ -809,131 +910,120 @@ namespace User.TeamPace
             return string.Format("{0:dd/MM · HH:mm} · {1} · {2} tours", r.SessionDate, row.Position, r.CarLaps > 0 ? r.CarLaps : r.TotalLaps);
         }
 
-        // ═══ Analyse de course ════════════════════════════════════════════════
-
-        private void BuildRace()
+        private void Race()
         {
             var races = Races();
             if (races.Count == 0)
             {
-                _body.Children.Add(Ui.T("Aucune course sur ce circuit dans cette catégorie pour les pilotes affichés.", 13, Ui.Muted));
+                _body.Children.Add(Ui.PanelTitle("Analyse de course", "Aucune course sur ce circuit dans cette catégorie pour les pilotes affichés.", null));
                 return;
             }
             var race = races.FirstOrDefault(r => r.FileId == _raceId) ?? races.FirstOrDefault(r => _drivers.Exists(d => { var m = d.FindMatch(r); return m != null && m.FileId == _raceId; })) ?? races[0];
             _raceId = race.FileId;
 
-            var pick = new ComboBox { Width = 380, Height = 26, FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
-            foreach (var r in races) pick.Items.Add(new ComboBoxItem { Content = "Course du " + RaceLabel(r), Tag = r });
+            var pick = new ComboBox { Width = 320, Height = 28, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var r in races) pick.Items.Add(new ComboBoxItem { Content = RaceLabel(r), Tag = r });
             foreach (ComboBoxItem it in pick.Items) if (it.Tag == race) pick.SelectedItem = it;
             pick.SelectionChanged += (s, e) =>
             {
                 if (_building) return;
                 _raceId = ((LmuSessionRecord)((ComboBoxItem)pick.SelectedItem).Tag).FileId;
-                Dispatcher.BeginInvoke(new Action(Rebuild));
+                Later(Rebuild);
             };
-            _body.Children.Add(pick);
-
+            _body.Children.Add(Ui.PanelTitle("Analyse de course", "Une course courue, comparée au plan ouvert et aux autres voitures.", pick));
             _body.Children.Add(new RaceReviewView(_drivers, race, _plan));
         }
 
         // ═══ Données mesurées ═════════════════════════════════════════════════
 
-        private UIElement MeasuresTable()
+        private void Data()
         {
-            var panel = new StackPanel();
-            panel.Children.Add(Title("Données de l'équipe", null));
+            _body.Children.Add(Ui.PanelTitle("Données mesurées", "Relevées sur les séances de l'équipe. Tapez une valeur pour la remplacer (en jaune), effacez-la pour revenir à la mesure.", null));
             var drivers = _measures.Drivers.FindAll(d => _plan.Drivers.Contains(d.Driver.Name));
 
-            Func<Grid> newRow = () =>
+            var c = Ui.Section(_body, "Par pilote", null);
+            if (drivers.Count == 0) c.Children.Add(Ui.T("Choisissez au moins un pilote dans « Course ».", 13, Ui.Muted));
+            else
             {
-                var g = new Grid { MinHeight = 30 };
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
-                foreach (var d in drivers) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                return g;
-            };
-            var header = newRow();
-            header.Children.Add(Ui.T("Mesure", 12, Ui.Faint));
-            for (int i = 0; i < drivers.Count; i++)
-            {
-                var t = Ui.T(drivers[i].Driver.Name, 12, Ui.Light(drivers[i].Driver.Brush), FontWeights.SemiBold);
-                Grid.SetColumn(t, i + 1);
-                header.Children.Add(t);
-            }
-            var src = Ui.T("Source", 12, Ui.Faint);
-            Grid.SetColumn(src, drivers.Count + 1);
-            header.Children.Add(src);
-            panel.Children.Add(header);
-
-            foreach (var p in StrategyEngine.DriverParams)
-            {
-                var g = newRow();
-                g.Children.Add(Ui.T(StrategyEngine.Label(p), 13));
-                string source = null;
-                for (int i = 0; i < drivers.Count; i++)
+                Func<List<FrameworkElement>, UIElement> line = cells =>
                 {
-                    var v = drivers[i].Values[p];
-                    var cell = ValueBox(p, drivers[i].Driver.Name, v);
-                    Grid.SetColumn(cell, i + 1);
-                    g.Children.Add(cell);
-                    if (source == null) source = v.Overridden ? "modifié à la main" : v.Source;
+                    var p = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+                    foreach (var x in cells) { x.Width = 116; x.Margin = new Thickness(0, 2, 12, 2); p.Children.Add(x); }
+                    return p;
+                };
+                Wide(c, "", null, line(drivers.Select(d => (FrameworkElement)Ui.T(d.Driver.Name, 13, Ui.Light(d.Driver.Brush), FontWeights.SemiBold)).ToList()));
+                foreach (var p in StrategyEngine.DriverParams)
+                {
+                    var help = string.Join("\n", drivers.Select(d => d.Driver.Name + " : " + (d.Values[p].Overridden ? "modifié à la main" : d.Values[p].Source)));
+                    Wide(c, StrategyEngine.Label(p), Unit(p), help, line(drivers.Select(d => ValueBox(p, d.Driver.Name, d.Values[p])).ToList()));
                 }
-                var s = Ui.T(source ?? "", 11.5, Ui.Faint);
-                s.ToolTip = source;
-                Grid.SetColumn(s, drivers.Count + 1);
-                g.Children.Add(s);
-                panel.Children.Add(new Border { Child = g, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1) });
             }
+
+            c = Ui.Section(_body, "Aux stands", null);
             foreach (var p in StrategyEngine.TeamParams)
             {
-                var g = newRow();
-                g.Children.Add(Ui.T(StrategyEngine.Label(p), 13));
                 var v = _measures.Team[p];
-                var cell = ValueBox(p, "", v);
-                Grid.SetColumn(cell, 1);
-                Grid.SetColumnSpan(cell, Math.Max(1, drivers.Count));
-                g.Children.Add(cell);
-                var source = v.Overridden ? "modifié à la main" : "équipe · " + v.Source;
+                var help = v.Overridden ? "modifié à la main" : v.Source;
                 if (p == StrategyEngine.FuelRate && drivers.Count > 0)
                 {
-                    var dv = drivers[0].Values;
-                    double ve = dv[StrategyEngine.Energy].Value, fuel = dv[StrategyEngine.Fuel].Value;
-                    if (ve > 0 && fuel > 0)
-                        source = string.Format(Inv, "≈ {0:0.0} % d'énergie par seconde ({1} : {2:0.00} L par %)  ·  ", v.Value / (fuel / ve), drivers[0].Driver.Name, fuel / ve) + source;
+                    double ve = drivers[0].Values[StrategyEngine.Energy].Value, fuel = drivers[0].Values[StrategyEngine.Fuel].Value;
+                    if (ve > 0 && fuel > 0) help += string.Format(Inv, "\nEnviron {0:0.0} % d'énergie par seconde ({1} : {2:0.00} L par %)", v.Value / (fuel / ve), drivers[0].Driver.Name, fuel / ve);
                 }
-                var s = Ui.T(source, 11.5, Ui.Faint);
-                Grid.SetColumn(s, drivers.Count + 1);
-                g.Children.Add(s);
-                panel.Children.Add(new Border { Child = g, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1) });
+                var box = ValueBox(p, "", v);
+                box.Width = 116;
+                Wide(c, StrategyEngine.Label(p), Unit(p), help, box);
             }
-            return panel;
         }
 
-        /// <summary>A measured value shown as text; typing replaces it, emptying the box restores the measure.</summary>
+        private static void Wide(Panel card, string label, string help, UIElement control) { Wide(card, label, null, help, control); }
+
+        /// <summary>A line of measures: its name and unit, the values, where they come from under the "?".</summary>
+        private static void Wide(Panel card, string label, string unit, string help, UIElement control)
+        {
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            name.Children.Add(Ui.T(label, 13, Ui.Text));
+            if (unit != null) name.Children.Add(Ui.T("  " + unit, 12, Ui.Faint));
+            if (!string.IsNullOrEmpty(help)) name.Children.Add(Ui.HelpMark(help));
+            g.Children.Add(name);
+            Grid.SetColumn(control, 1);
+            g.Children.Add(control);
+            card.Children.Add(g);
+        }
+
+        private static string Unit(string p)
+        {
+            switch (p)
+            {
+                case StrategyEngine.Pace:        return null;
+                case StrategyEngine.Degradation: return "s/tour";
+                case StrategyEngine.Fuel:        return "L/tour";
+                case StrategyEngine.Energy:
+                case StrategyEngine.Wear:        return "%/tour";
+                case StrategyEngine.FuelRate:    return "L/s";
+                case StrategyEngine.TyreLife:    return "tours";
+                default:                         return "s";
+            }
+        }
+
+        /// <summary>A measured value; typing replaces it, emptying the box restores the measure.</summary>
         private FrameworkElement ValueBox(string param, string driverKey, StrategyValue v)
         {
-            var box = new TextBox
+            var box = Box(Editable(param, v.Value), 116);
+            box.HorizontalAlignment = HorizontalAlignment.Left;
+            box.Foreground = v.Overridden ? Ui.Amber : v.Measured ? Ui.Text : Ui.Muted;
+            if (v.Overridden) box.BorderBrush = Ui.Amber;
+            box.ToolTip = (v.Overridden ? "Modifié à la main : " : v.Measured ? "Mesuré : " : "Valeur par défaut : ") + StrategyEngine.Format(param, v.Value);
+            OnEdit(box, text =>
             {
-                Text = Editable(param, v.Value), Width = 110, Height = 24, FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalContentAlignment = VerticalAlignment.Center, Background = Ui.Frozen(Color.FromArgb(40, 0, 0, 0)),
-                Foreground = v.Overridden ? Ui.Amber : (v.Measured ? Ui.Text : Ui.Muted),
-                BorderBrush = v.Overridden ? Ui.Amber : Ui.Frozen(Color.FromArgb(50, 255, 255, 255)),
-                ToolTip = (v.Measured ? "Mesuré : " : "Valeur par défaut : ") + StrategyEngine.Format(param, v.Value) + "\nEffacez pour revenir à la mesure.",
-            };
-            box.LostFocus += (s, e) =>
-            {
-                var text = box.Text.Trim();
+                double value = 0;
+                if (text.Trim().Length > 0 && !TryParse(param, text.Trim(), out value)) return false;
                 _plan.Overrides.RemoveAll(o => o.Param == param && o.DriverName == driverKey);
-                if (text.Length > 0 && text != Editable(param, v.Value))
-                {
-                    double value;
-                    if (TryParse(param, text, out value)) _plan.Overrides.Add(new StrategyOverride { Param = param, DriverName = driverKey, Value = value });
-                }
-                else if (text.Length > 0 && v.Overridden)
-                    _plan.Overrides.Add(new StrategyOverride { Param = param, DriverName = driverKey, Value = v.Value });
-                Remeasure();
-            };
-            box.KeyDown += (s, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
+                if (text.Trim().Length > 0) _plan.Overrides.Add(new StrategyOverride { Param = param, DriverName = driverKey, Value = value });
+                return true;
+            }, Remeasure);
             return box;
         }
 
@@ -966,7 +1056,7 @@ namespace User.TeamPace
         private string Clock(double raceSec)
         {
             TimeSpan start;
-            if (!string.IsNullOrEmpty(_plan.StartClock) && TimeSpan.TryParse(_plan.StartClock, Inv, out start))
+            if (StrategyPlan.TryClock(_plan.StartClock, out start))
                 return (start + TimeSpan.FromSeconds(raceSec)).ToString(@"hh\:mm");
             var t = TimeSpan.FromSeconds(Math.Max(0, raceSec));
             return string.Format("{0}h{1:00}", (int)t.TotalHours, t.Minutes);
@@ -978,49 +1068,31 @@ namespace User.TeamPace
             return t.TotalMinutes >= 1 ? string.Format("{0}:{1:00}", (int)t.TotalMinutes, t.Seconds) : string.Format("{0} s", t.Seconds);
         }
 
-        private static UIElement Title(string title, string sub)
-        {
-            var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            p.Children.Add(Ui.T(title, 14.5, Ui.Text, FontWeights.SemiBold));
-            if (!string.IsNullOrEmpty(sub)) p.Children.Add(Ui.T("   " + sub, 12, Ui.Muted));
-            return p;
-        }
-
         private static UIElement Warning(string text)
         {
             return new TextBlock { Text = "⚠ " + text, Foreground = Ui.Amber, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         }
 
-        private static Border Card(UIElement child) { return Ui.Card(child, new Thickness(14, 12, 14, 12)); }
-
-        private static UIElement Kpi(string label, string value)
+        private static TextBox Box(string text, double width)
         {
-            var p = new StackPanel();
-            p.Children.Add(Ui.T(label, 11, Ui.Muted));
-            p.Children.Add(Ui.T(value, 20, Ui.Text, FontWeights.SemiBold));
-            var c = Ui.Card(p); c.Margin = new Thickness(0, 0, 8, 0);
-            return c;
+            return new TextBox { Text = text, Width = width, Height = 26, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, 
+                                 Background = Ui.Frozen(Color.FromArgb(60, 0, 0, 0)), Foreground = Ui.Text, CaretBrush = Brushes.White, Padding = new Thickness(4, 0, 4, 0), BorderBrush = Ui.Frozen(Color.FromArgb(70, 255, 255, 255)) };
         }
 
-        private static UIElement Field(string label, FrameworkElement input)
+        /// <summary>Applies what was typed when the box is left or Enter pressed; red when it can't be read, nothing when unchanged.</summary>
+        private void OnEdit(TextBox box, Func<string, bool> apply, Action then)
         {
-            var p = new StackPanel { Margin = new Thickness(0, 0, 18, 6) };
-            p.Children.Add(Ui.T(label, 11.5, Ui.Muted));
-            input.Margin = new Thickness(0, 3, 0, 0);
-            p.Children.Add(input);
-            return p;
-        }
-
-        private TextBox Box(string text, Func<string, bool> apply, string tooltip, double width)
-        {
-            var b = new TextBox { Text = text, Height = 26, Width = width, FontSize = 12.5, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = tooltip };
-            b.LostFocus += (s, e) =>
+            var known = box.Text;
+            var border = box.BorderBrush;
+            Action commit = () =>
             {
-                if (apply(b.Text)) { b.BorderBrush = Ui.Frozen(Color.FromArgb(50, 255, 255, 255)); Dispatcher.BeginInvoke(new Action(Rebuild)); }
-                else b.BorderBrush = Ui.Red;
+                if (box.Text == known) { box.BorderBrush = border; return; }
+                if (!apply(box.Text)) { box.BorderBrush = Ui.Red; return; }
+                known = box.Text;
+                Later(then);
             };
-            b.KeyDown += (s, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
-            return b;
+            box.LostKeyboardFocus += (s, e) => commit();
+            box.KeyDown += (s, e) => { if (e.Key == Key.Enter) commit(); };
         }
     }
 }

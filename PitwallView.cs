@@ -16,45 +16,9 @@ namespace User.TeamPace
     {
         public const double W = OverlaySettings.PitWidth, H = OverlaySettings.PitHeight;
 
-        private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-        private static readonly Typeface Reg = new Typeface(new FontFamily("Bahnschrift, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.SemiCondensed);
-        private static readonly Typeface Bold = new Typeface(new FontFamily("Bahnschrift, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.SemiCondensed);
-        private static Brush B(byte a, byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromArgb(a, r, g, b)); x.Freeze(); return x; }
-        private static readonly Brush Text = B(255, 0xE8, 0xE9, 0xEC), Muted = B(150, 255, 255, 255), Faint = B(90, 255, 255, 255);
-        private static readonly Brush Track = B(20, 255, 255, 255), Sep = B(22, 255, 255, 255);
-        private static readonly Brush Green = B(255, 0x66, 0xBB, 0x6A), Red = B(255, 0xEF, 0x9A, 0x9A), Amber = B(255, 0xFF, 0xC8, 0x57), Blue = B(255, 0x42, 0xA5, 0xF5);
-        private static readonly Pen BorderPen = MakePen(B(24, 255, 255, 255), 1), EditPen = MakePen(Amber, 2, true);
-        private double _ppd = 1;
+        public PitwallView() : base(W, H) { }
 
-        private static Pen MakePen(Brush b, double w, bool dashed = false)
-        {
-            var p = new Pen(b, w);
-            if (dashed) p.DashStyle = new DashStyle(new double[] { 2, 1.5 }, 0);
-            p.Freeze();
-            return p;
-        }
-
-        public PitwallView()
-        {
-            Width = W; Height = H;
-            Loaded += (s, e) => { try { _ppd = VisualTreeHelper.GetDpi(this).PixelsPerDip; } catch { } };
-        }
-
-        private double T(DrawingContext dc, string s, double x, double y, double size, Brush b, bool bold = false, int align = 0)
-        {
-            var ft = new FormattedText(s ?? "", Fr, FlowDirection.LeftToRight, bold ? Bold : Reg, size, b, _ppd);
-            if (align == 1) x -= ft.Width; else if (align == 2) x -= ft.Width / 2;
-            dc.DrawText(ft, new Point(x, y));
-            return ft.Width;
-        }
-
-        private static string Signed(double v, string f) { return (v < 0 ? "−" : "+") + Math.Abs(v).ToString(f, Fr); }
         private static string Lap(double s) { return double.IsNaN(s) || s <= 0 ? "—" : Fmt.LapSec(s); }
-        private static string Clock(double sec)
-        {
-            var t = TimeSpan.FromSeconds(Math.Max(0, sec));
-            return string.Format("{0}h{1:00}", (int)t.TotalHours, t.Minutes);
-        }
 
         /// <summary>Everything drawn, from the race or made up for the preview.</summary>
         private class Data
@@ -126,111 +90,95 @@ namespace User.TeamPace
 
         protected override void OnRender(DrawingContext dc)
         {
-            var s = OverlaySettings.Current;
-            var bg = new SolidColorBrush(Color.FromArgb((byte)(Math.Max(0.05, s.Opacity) * 255), 0x11, 0x14, 0x1A));
-            dc.DrawRoundedRectangle(bg, BorderPen, new Rect(0.5, 0.5, W - 1, H - 1), 10, 10);
-            if (EditMode) dc.DrawRoundedRectangle(null, EditPen, new Rect(1, 1, W - 2, H - 2), 10, 10);
-
+            Panel(dc, OverlaySettings.Current.Opacity, 12);
             var d = Collect();
-            double hw = T(dc, d.Plan != null ? "PITWALL · PLAN « " + d.Plan.ToUpperInvariant() + " »" : "PITWALL", 12, 8, 12, Muted, true);
-            if (OverlayService.Demo) T(dc, "APERÇU", 12 + hw + 10, 8, 12, Amber, true);
-            if (EditMode) T(dc, "Glissez pour placer · molette : taille", W / 2, 8, 12, Amber, false, 2);
-            if (d.Error != null) { T(dc, d.Error, W / 2, 110, 15, Muted, false, 2); return; }
-            T(dc, string.Format("TOUR {0}{1}{2}", d.Done, double.IsNaN(d.TimeLeft) ? "" : " · RESTE " + Clock(d.TimeLeft),
-                d.LiveLap >= 0 ? " · RECALCULÉ AU TOUR " + d.LiveLap : " · PLAN D'ORIGINE"), W - 12, 8, 12, Muted, false, 1);
+            if (d.Error != null) { Fit(dc, d.Error, W / 2, H / 2 + 6, 18, W - 60, Muted, false, 2); return; }
 
-            double cw = (W - 24) / 4;
-            for (int c = 1; c < 4; c++) dc.DrawRectangle(Sep, null, new Rect(12 + c * cw, 34, 1, 108));
-            dc.DrawRectangle(Sep, null, new Rect(12, 152, W - 24, 1));
+            // One line on top: where the race stands, and what the figures below are worth
+            double hw = T(dc, "Tour " + d.Done, 18, 27, 18, White, true);
+            if (!double.IsNaN(d.TimeLeft)) T(dc, "reste " + Clock(d.TimeLeft), 18 + hw + 14, 27, 18, Muted);
+            if (EditMode) Pill(dc, "Glissez pour placer · coin : dimensions", W / 2, 7, Amber, Dark);
+            Fit(dc, (d.Plan ?? "") + (d.LiveLap >= 0 ? "  ·  recalculé au tour " + d.LiveLap : "  ·  plan d'origine"), W - 18, 27, 15, 290, Muted, false, 1);
 
-            // 1. The stint under way
-            double x = 12;
-            T(dc, "RELAIS EN COURS", x, 36, 11, Muted);
-            T(dc, d.Driver ?? "—", x, 50, 22, Text, true);
-            T(dc, d.StintLaps < 0 || double.IsNaN(d.StintTime) ? "relais commencé avant votre arrivée"
-                  : string.Format("{0} tour{1} · {2}", d.StintLaps, d.StintLaps > 1 ? "s" : "", Fmt.TotalTime(TimeSpan.FromSeconds(d.StintTime))), x, 80, 13, Muted);
-            T(dc, "dernier : " + Lap(d.LastLap), x, 100, 13, double.IsNaN(d.LastLap) || double.IsNaN(d.PlannedPace) ? Text : d.LastLap <= d.PlannedPace + 0.2 ? Green : Red);
-            T(dc, "moyenne " + Lap(d.Pace) + " · prévu " + Lap(d.PlannedPace), x, 120, 12, Faint);
-
-            // 2. Fuel
-            x = 12 + cw + 12;
+            const double gap = 10, top = 40, h1 = 122, top2 = top + h1 + gap;
+            double cw = (W - 24 - 3 * gap) / 4;
+            for (int k = 0; k < 4; k++) Box(dc, 12 + k * (cw + gap), top, cw, h1);
+            double room = cw - 28;
             var next = d.Stops.Count > 0 ? d.Stops[0] : null;
             int toGo = next != null ? Math.Max(0, next.Lap - d.Done) : 0;
-            T(dc, d.FuelEstimated ? "ESSENCE · ESTIMÉE" : "ESSENCE", x, 36, 11, d.FuelEstimated ? Amber : Muted);
-            T(dc, double.IsNaN(d.Fuel) ? "—" : (d.FuelEstimated ? "≈ " : "") + d.Fuel.ToString("0", Fr) + " L", x, 50, 22, Text, true);
-            double bw = cw - 24;
-            dc.DrawRoundedRectangle(Track, null, new Rect(x, 82, bw, 8), 4, 4);
-            if (!double.IsNaN(d.Fuel)) dc.DrawRoundedRectangle(Blue, null, new Rect(x, 82, bw * Math.Max(0, Math.Min(1, d.Fuel / d.Tank)), 8), 4, 4);
+
+            // 1. The next stop, as recalculated
+            double x = 26;
+            T(dc, next != null ? "Arrêt " + d.FirstNumber : "Dernier relais", x, top + 23, 15, Muted);
+            if (next != null)
+            {
+                double w = T(dc, toGo.ToString(), x, top + 78, 56, toGo <= 1 ? Red : toGo <= 3 ? Amber : White, true);
+                T(dc, toGo > 1 ? "tours" : "tour", x + w + 7, top + 78, 18, Muted);
+                Fit(dc, string.Format("tour {0} · vers {1}", next.Lap, Clock(next.At)) + (d.PlanLap > 0 ? " · prévu " + d.PlanLap : ""), x, top + 107, 15, room, d.PlanLap > 0 ? Amber : Muted);
+            }
+            else Fit(dc, "Jusqu'au drapeau", x, top + 70, 26, room, White, true);
+
+            // 2. What to set in the pit menu for it
+            x += cw + gap;
+            T(dc, "À préparer", x, top + 23, 15, Muted);
+            if (next != null)
+            {
+                Fit(dc, next.NextDriver, x, top + 54, 24, room - 56, Amber, true);
+                T(dc, d.Energy ? next.Level.ToString("0", Fr) + " %" : "+" + next.FuelL.ToString("0", Fr) + " L", x, top + 83, 24, White, true);
+                T(dc, StrategyEngine.WheelsLabel(next.Wheels), x, top + 107, 15, Muted);
+                Car(dc, x + room - 46, top + 34, 1.05, next.Wheels);
+            }
+            else T(dc, "—", x, top + 70, 26, Faint, true);
+
+            // 3. Fuel
+            x += cw + gap;
+            T(dc, d.FuelEstimated ? "Essence estimée" : "Essence", x, top + 23, 15, d.FuelEstimated ? Amber : Muted);
+            T(dc, double.IsNaN(d.Fuel) ? "—" : d.Fuel.ToString("0", Fr) + " L", x + room, top + 25, 22, White, true, 1);
+            bool known = toGo > 0 && !double.IsNaN(d.Fuel) && !double.IsNaN(d.PerLap) && d.PerLap > 0;
+            double margin = known ? d.Fuel / d.PerLap - toGo : double.NaN;
+            Gauge(dc, x, top + 38, room, 12, d.Fuel / d.Tank, known ? toGo * d.PerLap / d.Tank : double.NaN, known ? MarginBrush(margin) : Blue);
+            if (known)
+            {
+                double w = T(dc, Signed(margin, "0.0"), x, top + 83, 26, MarginBrush(margin), true);
+                T(dc, "tour de marge", x + w + 7, top + 83, 15, Muted);
+            }
             if (!double.IsNaN(d.PerLap) && d.PerLap > 0)
-            {
-                if (toGo > 0) dc.DrawRectangle(Amber, null, new Rect(x + bw * Math.Min(1, toGo * d.PerLap / d.Tank) - 1, 79, 2, 14));
-                T(dc, double.IsNaN(d.Fuel) ? "inconnue jusqu'au prochain arrêt" : string.Format(Fr, "{0:0.00} L/tour {1}", d.PerLap, d.PerLapMeasured ? "mesurés" : "prévus"), x, 98, 12.5, Muted);
-                if (toGo > 0 && !double.IsNaN(d.Fuel))
-                {
-                    double margin = d.Fuel / d.PerLap - toGo;
-                    T(dc, "marge " + Signed(margin, "0.0") + " tour", x, 118, 13, margin >= 0.3 ? Green : margin >= 0 ? Amber : Red, true);
-                }
-            }
+                Fit(dc, double.IsNaN(d.Fuel) ? "connue au prochain arrêt" : string.Format(Fr, "{0:0.00} L/tour {1}", d.PerLap, d.PerLapMeasured ? "mesurés" : "prévus"), x, top + 107, 15, room, Muted);
 
-            // 3. The next stop, as recalculated
-            x = 12 + 2 * cw + 12;
-            if (next != null)
-            {
-                T(dc, "PROCHAIN ARRÊT · " + d.FirstNumber, x, 36, 11, Muted);
-                double w = T(dc, toGo.ToString(), x, 48, 34, Text, true);
-                T(dc, toGo > 1 ? "tours" : "tour", x + w + 6, 64, 15, Muted);
-                T(dc, string.Format("au T{0} · vers {1}", next.Lap, Clock(next.At)), x, 98, 13, Muted);
-                if (d.PlanLap > 0) T(dc, "plan d'origine : T" + d.PlanLap, x, 118, 12.5, Amber);
-            }
-            else
-            {
-                T(dc, "PROCHAIN ARRÊT", x, 36, 11, Muted);
-                T(dc, "jusqu'au drapeau", x, 54, 18, Text, true);
-            }
+            // 4. The stint under way
+            x += cw + gap;
+            T(dc, "Au volant", x, top + 23, 15, Muted);
+            Fit(dc, d.Driver ?? "—", x, top + 54, 24, room, White, true);
+            T(dc, Lap(d.LastLap), x, top + 83, 22, double.IsNaN(d.PlannedPace) || double.IsNaN(d.LastLap) ? White : PaceBrush(d.LastLap, d.PlannedPace), true);
+            T(dc, "prévu " + Lap(d.PlannedPace), x + room, top + 83, 15, Muted, false, 1);
+            Fit(dc, d.StintLaps < 0 || double.IsNaN(d.StintTime) ? "relais commencé avant vous"
+                  : string.Format("{0} tour{1} · {2}", d.StintLaps, d.StintLaps > 1 ? "s" : "", Fmt.TotalTime(TimeSpan.FromSeconds(d.StintTime))), x, top + 107, 15, room, Muted);
 
-            // 4. What to set in the pit menu for it
-            x = 12 + 3 * cw + 12;
-            if (next != null)
-            {
-                T(dc, "À PRÉPARER", x, 36, 11, Muted);
-                T(dc, "→ " + next.NextDriver, x, 50, 18, Amber, true);
-                T(dc, d.Energy ? string.Format(Fr, "énergie {0:0} %  (+{1:0} %)", next.Level, next.EnergyPct) : string.Format(Fr, "essence : +{0:0} L", next.FuelL), x, 80, 13, Text);
-                if (d.Energy) T(dc, string.Format(Fr, "≈ {0:0} L d'essence", next.FuelL), x, 98, 12, Faint);
-                T(dc, "pneus : " + StrategyEngine.WheelsLabel(next.Wheels), x, 118, 13, Text);
-                Car(dc, x + cw - 50, 84, next.Wheels);
-            }
-
-            // Stops after the next one, and the last laps
-            T(dc, "ARRÊTS SUIVANTS", 12, 160, 11, Muted);
-            double y = 178;
-            for (int k = 1; k < d.Stops.Count && k <= 3; k++)
+            // The two stops after the next one, in columns, and the last laps
+            double h2 = H - 12 - top2, half = 2 * cw + gap;
+            Box(dc, 12, top2, half, h2);
+            Box(dc, 12 + half + gap, top2, half, h2);
+            x = 26;
+            for (int k = 1; k < d.Stops.Count && k <= 2; k++)
             {
                 var st = d.Stops[k];
-                string level = d.Energy ? st.Level.ToString("0", Fr) + " %" : "+" + st.FuelL.ToString("0", Fr) + " L";
-                T(dc, string.Format("{0} · T{1} · {2} · {3} · {4}", d.FirstNumber + k, st.Lap, st.NextDriver, level, StrategyEngine.WheelsLabel(st.Wheels)), 12, y, 13, Text);
-                y += 21;
+                double y = top2 + 7 + (k - 1) * 30;
+                Badge(dc, (d.FirstNumber + k).ToString(), x, y, 24, Track, White);
+                T(dc, "tour " + st.Lap, x + 36, y + 17.5, 16, Muted);
+                Fit(dc, st.NextDriver, x + 108, y + 17.5, 16, 128, White, true);
+                T(dc, d.Energy ? st.Level.ToString("0", Fr) + " %" : "+" + st.FuelL.ToString("0", Fr) + " L", x + 296, y + 17.5, 16, White, false, 1);
+                T(dc, StrategyEngine.WheelsLabel(st.Wheels), x + half - 28, y + 17.5, 16, Muted, false, 1);
             }
-            if (d.Stops.Count <= 1) T(dc, d.Stops.Count == 1 ? "dernier arrêt, puis jusqu'au drapeau" : "—", 12, y, 13, Faint);
+            if (d.Stops.Count <= 1) T(dc, d.Stops.Count == 1 ? "Dernier arrêt, puis jusqu'au drapeau" : "Plus d'arrêt prévu", x, top2 + 38, 16, Muted);
 
-            T(dc, "DERNIERS TOURS", 560, 160, 11, Muted);
-            for (int k = 0; k < d.Recent.Length; k++)
-            {
-                double lap = d.Recent[k];
-                Brush b = double.IsNaN(d.PlannedPace) ? Text : lap <= d.PlannedPace + 0.2 ? Green : lap <= d.PlannedPace + 1 ? Amber : Red;
-                T(dc, Lap(lap), 560 + (k % 4) * 82, 178 + (k / 4) * 22, 13, b);
-            }
-            if (d.Recent.Length == 0) T(dc, "après le premier tour de course", 560, 178, 13, Faint);
+            x = 26 + half + gap;
+            for (int k = 0; k < d.Recent.Length && k < 8; k++)
+                T(dc, Lap(d.Recent[k]), x + (k % 4) * (half - 28) / 4, top2 + 25 + (k / 4) * 29, 18, double.IsNaN(d.PlannedPace) ? White : PaceBrush(d.Recent[k], d.PlannedPace), true);
+            if (d.Recent.Length == 0) T(dc, "Les derniers tours s'affichent ici pendant la course", x, top2 + 38, 16, Muted);
         }
 
-        private static void Car(DrawingContext dc, double x, double y, int wheels)
-        {
-            dc.DrawRoundedRectangle(B(26, 255, 255, 255), MakePen(B(50, 255, 255, 255), 1), new Rect(x + 12, y, 16, 40), 4, 4);
-            for (int c = 0; c < 4; c++)
-            {
-                bool on = (wheels & (1 << c)) != 0;
-                double wx = c % 2 == 0 ? x : x + 32, wy = c < 2 ? y : y + 24;
-                dc.DrawRoundedRectangle(on ? Blue : B(200, 0xF2, 0xB1, 0x3C), null, new Rect(wx, wy, 8, 16), 2, 2);
-            }
-        }
+        private static Brush PaceBrush(double lap, double planned) { return lap <= planned + 0.2 ? Green : lap <= planned + 1 ? Amber : Red; }
+
+        private static void Box(DrawingContext dc, double x, double y, double w, double h) { dc.DrawRoundedRectangle(CardFill, null, new Rect(x, y, w, h), 8, 8); }
     }
 }
