@@ -119,6 +119,8 @@ namespace User.TeamPace
 
         private static string OwnFolderName { get { return LmuTeamSync.Sanitize(LmuSessionStore.PlayerName); } }
         private static string OwnDir        { get { return Path.Combine(_dataDir, FolderName, OwnFolderName); } }
+        /// <summary>SimHub's PluginsData folder (ours is PluginsData\Common\TeamPace).</summary>
+        internal static string PluginsData { get { return _dataDir == null ? null : Path.GetFullPath(Path.Combine(_dataDir, "..", "..")); } }
         private static string TeamLocalRoot { get { return Path.Combine(_dataDir, "team", FolderName); } }
         private static string SharedRoot    { get { return Path.Combine(LmuSessionStore.TeamFolder ?? "", FolderName); } }
 

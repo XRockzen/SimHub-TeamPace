@@ -72,6 +72,7 @@ namespace User.TeamPace
         {
             _plugin = plugin;
             InitializeComponent();
+            TrackPreview.Attach(TxtPageTitle, () => _state == null || (_state.Screen != Screen.Circuit && _state.Screen != Screen.Analysis) ? null : _state.Circuit, null, System.Windows.Controls.Primitives.PlacementMode.Bottom);
 
             TxtLmuPlayer.Text = LmuSessionStore.PlayerName  ?? "";
             TxtLmuPath.Text   = LmuSessionStore.ResultsPath ?? "";
@@ -284,7 +285,6 @@ namespace User.TeamPace
         private void SetHeader(string title, string subtitle, string carClass)
         {
             TxtPageTitle.Text    = title;
-            TxtPageTitle.ToolTip = null;
             TxtPageSubtitle.Text = subtitle ?? "";
             if (string.IsNullOrEmpty(carClass))
                 PageBadge.Visibility = Visibility.Collapsed;
@@ -443,7 +443,6 @@ namespace User.TeamPace
                     foreach (var s in d.Sessions)
                         if (s.TrackDisplayName == _state.Circuit && LmuCategoryStyle.GetShortName(s.CarClass) == _state.ClassLabel) { _state.BadgeClass = s.CarClass; break; }
             SetHeader(Circuits.Name(_state.Circuit), null, _state.BadgeClass);
-            TxtPageTitle.ToolTip = _state.Circuit;
             if (_state.Presets == null)
             {
                 _state.Presets = new List<TelemetryView.Preset>();
@@ -467,7 +466,6 @@ namespace User.TeamPace
         private void RenderAnalysis()
         {
             SetHeader(_state.Title, _state.Subtitle, _state.BadgeClass);
-            TxtPageTitle.ToolTip = _state.Circuit;
             var tele = Ui.Button("Télémétrie →", "Les meilleurs tours de la session superposés");
             tele.Click += (s, e) => OpenTelemetryFromAnalysis(null, 0);
             HeaderActions.Children.Add(tele);

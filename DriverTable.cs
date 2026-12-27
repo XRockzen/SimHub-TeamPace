@@ -126,11 +126,11 @@ namespace User.TeamPace
             g.Children.Add(e);
         }
 
-        /// <summary>A circuit: its flag, its usual name, its layout; LMU's full name on hover.</summary>
-        public static FrameworkElement Circuit(string full, out TextBlock name)
+        /// <summary>A circuit: its flag, its usual name, its layout; its outline on hover.</summary>
+        public static FrameworkElement Circuit(string full, out TextBlock name, string extra = null)
         {
             name = Ui.T(Circuits.Short(full), 13);
-            var line = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, ToolTip = full };
+            var line = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left };
             var flag = Circuits.FlagImage(full);
             SetDock(flag, Dock.Left);
             line.Children.Add(flag);
@@ -142,7 +142,10 @@ namespace User.TeamPace
                 line.Children.Add(t);
             }
             line.Children.Add(name);
-            return line;
+            // The whole cell answers to the mouse, not only the name
+            var cell = new Border { Background = Brushes.Transparent, Child = line };
+            TrackPreview.Attach(cell, () => full, extra);
+            return cell;
         }
 
         /// <summary>A driver's time: the fastest in green with a star, the others with their gap.</summary>

@@ -106,6 +106,7 @@
     <Compile Include="CareerFaceView.cs" />
     <Compile Include="HistoryView.cs" />
     <Compile Include="Circuits.cs" />
+    <Compile Include="TrackPreview.cs" />
     <Compile Include="SessionEvent.cs" />
     <Compile Include="CircuitView.cs" />
     <Compile Include="SessionLaps.cs" />
@@ -128,6 +129,9 @@
     <Compile Include="HeartRate.cs" />
     <Compile Include="HeartView.cs" />
     <Compile Include="EmbeddedLiteDb.cs" />
+    <EmbeddedResource Include="lib\Tracks.txt">
+      <LogicalName>TeamPace.Tracks.txt</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="lib\LiteDB.4.1.4.dll">
       <LogicalName>User.TeamPace.LiteDB.4.1.4.dll</LogicalName>
     </EmbeddedResource>

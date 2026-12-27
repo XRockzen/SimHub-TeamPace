@@ -3,6 +3,15 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.13.0
+
+- **Le tracé d'un circuit au survol** : arrêtez la souris sur un nom de circuit, dans un tableau, dans une
+  liste ou en titre de page, et son dessin apparaît avec sa longueur.
+  - **Les versions se comparent d'un coup d'œil** (Bahreïn, COTA, Paul Ricard, Le Mans, Monza…) : en
+    jaune, ce que seule cette version possède ; en gris, le reste du site ; le trait blanc est la ligne
+    de départ.
+  - 31 tracés sont fournis. Un circuit qui n'en a pas encore l'obtient après un premier tour dessus.
+
 ## 4.12.0
 
 - **Page circuit réorganisée** : un menu à gauche (Progression, Télémétrie, Plan de travail), une seule

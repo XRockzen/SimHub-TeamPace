@@ -130,6 +130,7 @@ namespace User.TeamPace
             text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
             line.AppendChild(image);
             line.AppendChild(text);
+            line.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler(PreviewInList));
             var t = new DataTemplate { VisualTree = line };
             // "Tous les circuits" has no flag, and no room kept for it
             var none = new DataTrigger { Binding = new Binding("Value"), Value = null };
@@ -137,6 +138,20 @@ namespace User.TeamPace
             none.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "Flag"));
             t.Triggers.Add(none);
             return t;
+        }
+
+        /// <summary>The outline beside the list, for the circuit under the mouse.</summary>
+        private static void PreviewInList(object sender, RoutedEventArgs e)
+        {
+            DependencyObject at = (DependencyObject)sender;
+            while (at != null && !(at is ComboBoxItem) && !(at is ComboBox)) at = VisualTreeHelper.GetParent(at);
+            var row = at as ComboBoxItem;
+            if (row == null || row.ToolTip != null) return;
+            TrackPreview.Attach(row, () =>
+            {
+                var i = row.DataContext as Item;   // rows are reused while scrolling
+                return i == null || i.Value == null ? null : i.Value.Split('|')[0];
+            });
         }
 
         // ─── Flags (Windows draws no flag emoji) ──────────────────────────────

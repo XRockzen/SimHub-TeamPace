@@ -191,7 +191,12 @@ namespace User.TeamPace
             _planBox.Items.Clear();
             if (!Saved) _planBox.Items.Add(new ComboBoxItem { Content = string.IsNullOrEmpty(_plan.Id) ? "Nouveau plan" : _plan.Id });
             foreach (var p in _plans)
-                _planBox.Items.Add(new ComboBoxItem { Tag = p, Content = p.Id, ToolTip = string.Format("{0} · {1}", Circuits.Name(p.Circuit), p.ClassLabel) });
+            {
+                var item = new ComboBoxItem { Tag = p, Content = p.Id };
+                var circuit = p.Circuit;
+                TrackPreview.Attach(item, () => circuit, p.ClassLabel);
+                _planBox.Items.Add(item);
+            }
             _planBox.SelectedItem = _planBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag != null && ((StrategyPlan)i.Tag).Id == _plan.Id) ?? _planBox.Items[0];
             _building = was;
         }

@@ -139,6 +139,12 @@ Chaque écran a le même plan : un menu à gauche, une seule page à droite. Les
 nom usuel et leur drapeau (*Le Mans*, *Spa*, *Bahreïn · Outer*) ; le nom complet de LMU se lit au
 survol.
 
+**Arrêtez la souris sur un nom de circuit** (tableau, liste ou titre) pour voir son tracé. En jaune, ce
+que seule cette version possède ; en gris, les autres versions du même circuit ; le trait blanc est la
+ligne de départ.
+
+![Les trois versions de Bahreïn au survol](docs/images/27-traces.png)
+
 Pour remonter : le bouton **←**, le **fil d'Ariane** au-dessus du titre (chaque niveau est
 cliquable), le bouton « précédent » de la souris ou **Alt + ←**. Les écrans n'ont pas de texte
 d'aide : le bouton **?** en haut à droite déplie l'aide de l'écran en cours, et les info-bulles

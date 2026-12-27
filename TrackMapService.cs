@@ -62,6 +62,19 @@ namespace User.TeamPace
             return result;
         }
 
+        /// <summary>The map SimHub recorded for a track, in the game's metres; null when there is none.</summary>
+        internal static List<Point> RawPoints(string game, string trackName, int downsample, out double length)
+        {
+            length = 0;
+            var root = TelemetryService.PluginsData;
+            if (root == null) return null;
+            foreach (var c in Path.GetInvalidFileNameChars()) trackName = trackName.Replace(c, '_');
+            var file = Path.Combine(root, game, "MapRecords", trackName + ".shtl");
+            if (!File.Exists(file) || new FileInfo(file).Length == 0) return null;
+            string code;
+            return ReadCoordinates(file, out length, out code, downsample).ConvertAll(p => new Point(p[0], p[1]));
+        }
+
         private static List<double[]> ReadCoordinates(string shtlFile, out double trackLength, out string gameCode, int downsample)
         {
             trackLength = 0;

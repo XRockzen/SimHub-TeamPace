@@ -182,8 +182,7 @@ namespace User.TeamPace
             DriverTable.Place(g, Ui.T(e.Date == DateTime.MinValue ? "" : e.Date.ToString("HH:mm"), 12.5, Ui.Muted), 0);
             var crew = e.Crew;
             TextBlock name;
-            var circuit = DriverTable.Circuit(s0.TrackDisplayName, out name);
-            if (crew != null) circuit.ToolTip = s0.TrackDisplayName + "\nVoiture partagée · " + crew + " tours";
+            var circuit = DriverTable.Circuit(s0.TrackDisplayName, out name, crew != null ? "Voiture partagée · " + crew + " tours" : null);
             DriverTable.Place(g, circuit, 1);
             // The car shared by the crew stands out, the rest is only told
             FrameworkElement mode = crew != null ? (FrameworkElement)Ui.Badge("Équipage", "#FF5E4B8B") : Ui.T(e.Mode, 12.5, Ui.Faint);

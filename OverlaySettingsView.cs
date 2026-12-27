@@ -189,7 +189,7 @@ namespace User.TeamPace
                 var parts = key.Split('|');
                 S.Circuit = parts.Length == 2 ? parts[0] : null; S.ClassLabel = parts.Length == 2 ? parts[1] : null;
                 Changed(true);
-            });
+            }, key => key.Split('|')[0]);
             var status = new TextBlock { FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             var reload = Ui.SmallButton("Recharger");
             reload.Margin = new Thickness(12, 0, 0, 0);
@@ -257,12 +257,13 @@ namespace User.TeamPace
         private void PlanRow(Panel c)
         {
             var plans = new List<KeyValuePair<string, string>> { Option("", "Automatique : le dernier plan du circuit") };
-            foreach (var plan in StrategyEngine.SavedPlans()) plans.Add(Option(plan.Id, plan.Id + "  ·  " + Circuits.Name(plan.Circuit)));
+            var saved = StrategyEngine.SavedPlans();
+            foreach (var plan in saved) plans.Add(Option(plan.Id, plan.Id + "  ·  " + Circuits.Name(plan.Circuit)));
             ComboRow(c, "Plan de stratégie", "Les plans se préparent dans l'onglet Stratégie. Réglage commun à la page Course et au pitwall.", plans, () => S.StrategyPlan ?? "", key =>
             {
                 S.StrategyPlan = key.Length > 0 ? key : null;
                 Changed(true);
-            });
+            }, key => saved.Where(p => p.Id == key).Select(p => p.Circuit).FirstOrDefault());
         }
 
         private static string Sessions(OverlayPage page)
@@ -451,10 +452,16 @@ namespace User.TeamPace
 
         private static KeyValuePair<string, string> Option(string key, string text) { return new KeyValuePair<string, string>(key, text); }
 
-        private void ComboRow(Panel card, string label, string help, List<KeyValuePair<string, string>> options, Func<string> get, Action<string> set)
+        private void ComboRow(Panel card, string label, string help, List<KeyValuePair<string, string>> options, Func<string> get, Action<string> set, Func<string, string> circuitOf = null)
         {
             var cb = new ComboBox { Height = 28, FontSize = 13, MaxDropDownHeight = 400, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var o in options) cb.Items.Add(new ComboBoxItem { Content = o.Value, Tag = o.Key });
+            foreach (var o in options)
+            {
+                var item = new ComboBoxItem { Content = o.Value, Tag = o.Key };
+                var circuit = circuitOf != null ? circuitOf(o.Key) : null;
+                if (!string.IsNullOrEmpty(circuit)) TrackPreview.Attach(item, () => circuit);
+                cb.Items.Add(item);
+            }
             _sync.Add(() =>
             {
                 if (cb.IsDropDownOpen) return;
