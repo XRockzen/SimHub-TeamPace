@@ -17,15 +17,6 @@ namespace User.TeamPace
     {
         public event Action<DriverView, LmuSessionRecord> SessionOpened;
 
-        private class Event
-        {
-            public LmuSessionRecord[] Sessions;   // per driver
-            public LmuSessionRecord Any;
-            public DateTime Date;
-            public int Count;
-            public bool IsEmpty;
-        }
-
         // Filters kept while browsing; nothing chosen = everything
         private static string _circuit;
         private static readonly HashSet<string> _classes = new HashSet<string>();
@@ -35,17 +26,16 @@ namespace User.TeamPace
         private const int PageSize = 200;
 
         private readonly List<DriverView> _drivers;
-        private readonly List<Event> _events = new List<Event>();
+        private readonly List<SessionEvent> _events;
         private readonly StackPanel _menu = new StackPanel();
         private readonly ContentControl _title = new ContentControl { Focusable = false };
         private readonly DriverTable _table;
         private int _shown = PageSize;
-        private Border _selected;
 
         public HistoryView(List<DriverView> drivers)
         {
             _drivers = drivers;
-            Collect();
+            _events = SessionEvent.Merge(drivers, null);
             _table = new DriverTable(drivers,
                 new[] { new DriverTable.Col("Heure", 58, 0, 0), new DriverTable.Col("Circuit", 170, 1, 0), new DriverTable.Col("Mode", 90, 0, 2),
                         new DriverTable.Col("Type", 52, 0, 0), new DriverTable.Col("Catégorie", 96, 0, 0) },
@@ -59,46 +49,11 @@ namespace User.TeamPace
             Refresh();
         }
 
-        // ─── Data ─────────────────────────────────────────────────────────────
-
-        /// <summary>Every driver's sessions merged: a session matching another driver's joins its row.</summary>
-        private void Collect()
-        {
-            var all = new List<KeyValuePair<int, LmuSessionRecord>>();
-            for (int i = 0; i < _drivers.Count; i++)
-                foreach (var s in _drivers[i].Sessions) all.Add(new KeyValuePair<int, LmuSessionRecord>(i, s));
-            all.Sort((a, b) => b.Value.SessionDate.CompareTo(a.Value.SessionDate));
-
-            foreach (var kv in all)
-            {
-                Event target = null;
-                // Only recent rows can match (sessions within a few minutes)
-                for (int k = _events.Count - 1; k >= 0 && k >= _events.Count - 40; k--)
-                {
-                    var e = _events[k];
-                    if (e.Sessions[kv.Key] == null && SessionMatch.Same(e.Any, kv.Value)) { target = e; break; }
-                }
-                if (target == null)
-                {
-                    target = new Event { Sessions = new LmuSessionRecord[_drivers.Count], Any = kv.Value, Date = kv.Value.SessionDate };
-                    _events.Add(target);
-                }
-                target.Sessions[kv.Key] = kv.Value;
-                target.Count++;
-            }
-            foreach (var e in _events)
-            {
-                e.IsEmpty = true;
-                foreach (var s in e.Sessions)
-                    if (s != null && s.TotalLaps > 0 && s.BestLapTime.Ticks > 0) e.IsEmpty = false;
-            }
-        }
-
-        private bool Passes(Event e)
+        private bool Passes(SessionEvent e)
         {
             var s = e.Any;
             if (_types.Count > 0 && !_types.Contains(s.IsRace ? "R" : s.IsQuali ? "Q" : "P")) return false;
-            if (_modes.Count > 0 && !_modes.Contains(Mode(e))) return false;
+            if (_modes.Count > 0 && !_modes.Contains(e.Mode)) return false;
             if (_classes.Count > 0 && !_classes.Contains(LmuCategoryStyle.GetShortName(s.CarClass))) return false;
             if (_circuit != null && s.TrackDisplayName != _circuit) return false;
             if (_commonOnly && _drivers.Count > 1 && e.Count < 2) return false;
@@ -128,10 +83,9 @@ namespace User.TeamPace
 
             _menu.Children.Add(Ui.MenuLabel("Circuit"));
             var cb = new ComboBox { Height = 26, FontSize = 12, Margin = new Thickness(12, 0, 4, 12) };
-            cb.Items.Add("Tous les circuits");
-            foreach (var c in circuits) cb.Items.Add(c);
-            cb.SelectedIndex = _circuit == null ? 0 : Math.Max(0, cb.Items.IndexOf(_circuit));
-            cb.SelectionChanged += (s, e) => { _circuit = cb.SelectedIndex <= 0 ? null : (string)cb.SelectedItem; Filtered(); };
+            Circuits.Fill(cb, circuits, "Tous les circuits");
+            Circuits.Choose(cb, _circuit);
+            cb.SelectionChanged += (s, e) => { _circuit = Circuits.Chosen(cb); Filtered(); };
             _menu.Children.Add(cb);
 
             _menu.Children.Add(Ui.MenuLabel("Type"));
@@ -157,28 +111,16 @@ namespace User.TeamPace
             }
 
             _menu.Children.Add(Ui.MenuLine());
-            if (_drivers.Count > 1) Switch("Sessions communes", "Seulement les sessions courues par au moins deux des pilotes affichés", _commonOnly, v => _commonOnly = v);
-            Switch("Simulation complète", "Seulement les sessions avec dégâts, carburant et usure réalistes", _simOnly, v => _simOnly = v);
-            Switch("Sessions vides", "Montrer aussi les sessions sans aucun tour chronométré", _showEmpty, v => _showEmpty = v);
-        }
-
-        private void Switch(string text, string tip, bool on, Action<bool> set)
-        {
-            var line = new DockPanel { Margin = new Thickness(12, 4, 4, 4), ToolTip = tip, Background = Brushes.Transparent };
-            var sw = new ToggleButton { IsChecked = on, VerticalAlignment = VerticalAlignment.Center };
-            sw.SetResourceReference(StyleProperty, "SwitchToggle");
-            sw.Click += (s, e) => { set(sw.IsChecked == true); Filtered(); };
-            DockPanel.SetDock(sw, Dock.Right);
-            line.Children.Add(sw);
-            line.Children.Add(Ui.T(text, 13));
-            _menu.Children.Add(line);
+            if (_drivers.Count > 1) Ui.MenuSwitch(_menu, "Sessions communes", "Seulement les sessions courues par au moins deux des pilotes affichés", _commonOnly, v => { _commonOnly = v; Filtered(); });
+            Ui.MenuSwitch(_menu, "Simulation complète", "Seulement les sessions avec dégâts, carburant et usure réalistes", _simOnly, v => { _simOnly = v; Filtered(); });
+            Ui.MenuSwitch(_menu, "Sessions vides", "Montrer aussi les sessions sans aucun tour chronométré", _showEmpty, v => { _showEmpty = v; Filtered(); });
         }
 
         // ─── Rows ─────────────────────────────────────────────────────────────
 
         private void Refresh()
         {
-            var visible = new List<Event>();
+            var visible = new List<SessionEvent>();
             int common = 0;
             foreach (var e in _events)
             {
@@ -199,10 +141,9 @@ namespace User.TeamPace
                 };
             }
             _title.Content = Ui.PanelTitle(string.Format("{0} session{1}", visible.Count, visible.Count > 1 ? "s" : ""),
-                (common > 0 ? string.Format("Dont {0} en commun. ", common) : "") + "Double-clic : l'analyse de la session.", reset);
+                common > 0 ? string.Format("Dont {0} en commun", common) : null, reset);
 
             _table.Clear();
-            _selected = null;
             DateTime day = DateTime.MinValue;
             bool first = true;
             var culture = new CultureInfo("fr-FR");
@@ -220,7 +161,7 @@ namespace User.TeamPace
                         Child = Ui.T(char.ToUpper(label[0], culture) + label.Substring(1), 12.5, Ui.Muted, FontWeights.SemiBold),
                     });
                 }
-                _table.Rows.Children.Add(BuildRow(e));
+                AddRow(e);
             }
             if (visible.Count > _shown)
             {
@@ -234,31 +175,18 @@ namespace User.TeamPace
                 _table.Rows.Children.Add(new TextBlock { Text = AnyFilter ? "Aucune session pour ces filtres." : "Aucune session pour l'instant.", Margin = new Thickness(12, 20, 0, 20), Foreground = Ui.Faint, FontSize = 13 });
         }
 
-        /// <summary>The crew when the car was shared ("Amaury Marin 75 · Pascal Marin 51"), else null.</summary>
-        private static string Crew(Event e)
-        {
-            foreach (var s in e.Sessions) if (s != null && !string.IsNullOrEmpty(s.TeamDrivers)) return s.TeamDrivers;
-            return null;
-        }
-
-        private static string Mode(Event e)
-        {
-            if (Crew(e) != null) return "Équipage";
-            return e.Any.IsOnline ? "En ligne" : "Hors ligne";
-        }
-
-        private Border BuildRow(Event e)
+        private void AddRow(SessionEvent e)
         {
             var g = _table.NewRow();
             var s0 = e.Any;
             DriverTable.Place(g, Ui.T(e.Date == DateTime.MinValue ? "" : e.Date.ToString("HH:mm"), 12.5, Ui.Muted), 0);
-            var crew = Crew(e);
+            var crew = e.Crew;
             TextBlock name;
             var circuit = DriverTable.Circuit(s0.TrackDisplayName, out name);
             if (crew != null) circuit.ToolTip = s0.TrackDisplayName + "\nVoiture partagée · " + crew + " tours";
             DriverTable.Place(g, circuit, 1);
             // The car shared by the crew stands out, the rest is only told
-            FrameworkElement mode = crew != null ? (FrameworkElement)Ui.Badge("Équipage", "#FF5E4B8B") : Ui.T(Mode(e), 12.5, Ui.Faint);
+            FrameworkElement mode = crew != null ? (FrameworkElement)Ui.Badge("Équipage", "#FF5E4B8B") : Ui.T(e.Mode, 12.5, Ui.Faint);
             if (crew != null) mode.ToolTip = "Voiture partagée · " + crew + " tours";
             DriverTable.Place(g, mode, 2);
             var info = new LmuSessionRow { Record = s0 };
@@ -278,33 +206,11 @@ namespace User.TeamPace
                 DriverTable.Place(g, Ui.T(s.TotalLaps.ToString(), 12.5, Ui.Muted), col + 2);
             }
 
-            var border = new Border
+            _table.AddRow(g, e.Count > 1, null, ev =>
             {
-                Child = g, Background = e.Count > 1 ? Ui.Frozen(Color.FromArgb(14, 255, 200, 87)) : Brushes.Transparent,
-                BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand,
-            };
-            var normal = border.Background;
-            border.MouseEnter += (snd, ev) => { if (_selected != border && e.Count < 2) border.Background = Ui.Hover; };
-            border.MouseLeave += (snd, ev) => { if (_selected != border) border.Background = normal; };
-            border.MouseLeftButtonDown += (snd, ev) =>
-            {
-                if (ev.ClickCount == 2)
-                {
-                    int idx = 0;
-                    for (int i = 0; i < e.Sessions.Length; i++) if (e.Sessions[i] != null) { idx = i; break; }
-                    var h = SessionOpened;
-                    if (h != null) h(_drivers[idx], e.Sessions[idx]);
-                }
-                else
-                {
-                    if (_selected != null) _selected.Background = (Brush)_selected.Tag;
-                    _selected = border;
-                    border.Tag = normal;
-                    border.Background = Ui.Selected;
-                }
-                ev.Handled = true;
-            };
-            return border;
+                var h = SessionOpened;
+                if (h != null) h(_drivers[e.FirstDriver], e.Sessions[e.FirstDriver]);
+            });
         }
     }
 }

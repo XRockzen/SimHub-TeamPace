@@ -188,7 +188,7 @@ namespace User.TeamPace
                     if (laps.Count < 3) continue;
                     sessions++;
                     laps.Sort((a, b) => a.LapNum.CompareTo(b.LapNum));
-                    try { AnalysisColumn.MergeLiveData(s, laps, d.DbPath); } catch { }
+                    try { SessionLaps.MergeLiveData(s, laps, d.DbPath); } catch { }
 
                     long best = long.MaxValue;
                     foreach (var l in laps) if (l.IsValid && l.LapTimeTicks > 0) best = Math.Min(best, l.LapTimeTicks);

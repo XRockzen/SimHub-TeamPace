@@ -112,7 +112,7 @@ namespace User.TeamPace
             // By circuit, then category ("Monza" before "Monza – Curva Grande")
             _lines.Sort((a, b) =>
             {
-                int c = string.Compare(a.Circuit, b.Circuit, StringComparison.OrdinalIgnoreCase);
+                int c = Circuits.Compare(a.Circuit, b.Circuit);
                 return c != 0 ? c : string.Compare(a.ClassLabel, b.ClassLabel, StringComparison.OrdinalIgnoreCase);
             });
         }
@@ -162,9 +162,7 @@ namespace User.TeamPace
         private UIElement BuildRecords()
         {
             var root = new DockPanel();
-            var title = Ui.PanelTitle("Records par circuit", _drivers.Count > 1
-                ? "Le plus rapide en vert, l'écart des autres à côté. Double-clic : la page du circuit."
-                : "Votre meilleur tour sur chaque circuit. Double-clic : la page du circuit.", null);
+            var title = Ui.PanelTitle("Records par circuit", null, null);
             DockPanel.SetDock(title, Dock.Top);
             root.Children.Add(title);
 
@@ -223,7 +221,7 @@ namespace User.TeamPace
             if (_circuits != null)
             {
                 _syncing = true;
-                _circuits.SelectedIndex = focused != null ? Math.Max(0, _circuits.Items.IndexOf(focused.Circuit)) : 0;
+                Circuits.Choose(_circuits, focused != null ? focused.Circuit : null);
                 _syncing = false;
             }
             if (scroll && focused != null && focused.Row != null) focused.Row.BringIntoView();
@@ -241,7 +239,7 @@ namespace User.TeamPace
         private UIElement BuildSummary()
         {
             var page = new StackPanel { Margin = new Thickness(0, 0, 6, 0) };
-            page.Children.Add(Ui.PanelTitle("Bilan et activité", "Tout ce qui a été roulé dans LMU, toutes catégories confondues.", null));
+            page.Children.Add(Ui.PanelTitle("Bilan et activité", null, null));
             BuildFigures(Ui.Section(page, "Chiffres clés", null));
             page.Children.Add(BuildActivity());
             return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
@@ -330,10 +328,9 @@ namespace User.TeamPace
             var panel = new StackPanel();
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             _circuits = new ComboBox { Width = 280, Height = 26, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Faire ressortir un circuit" };
-            _circuits.Items.Add("Tous les circuits");
-            foreach (var l in _lines) if (!_circuits.Items.Contains(l.Circuit)) _circuits.Items.Add(l.Circuit);
+            Circuits.Fill(_circuits, _lines.ConvertAll(l => l.Circuit), "Tous les circuits");
             _circuits.SelectedIndex = 0;
-            _circuits.SelectionChanged += (s, e) => { if (!_syncing) SelectCircuit(_circuits.SelectedIndex <= 0 ? null : (string)_circuits.SelectedItem); };
+            _circuits.SelectionChanged += (s, e) => { if (!_syncing) SelectCircuit(Circuits.Chosen(_circuits)); };
             DockPanel.SetDock(_circuits, Dock.Right);
             head.Children.Add(_circuits);
             var title = new StackPanel { Orientation = Orientation.Horizontal };

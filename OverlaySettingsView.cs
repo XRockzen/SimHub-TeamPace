@@ -257,7 +257,7 @@ namespace User.TeamPace
         private void PlanRow(Panel c)
         {
             var plans = new List<KeyValuePair<string, string>> { Option("", "Automatique : le dernier plan du circuit") };
-            foreach (var plan in StrategyEngine.SavedPlans()) plans.Add(Option(plan.Id, plan.Id + "  ·  " + plan.Circuit));
+            foreach (var plan in StrategyEngine.SavedPlans()) plans.Add(Option(plan.Id, plan.Id + "  ·  " + Circuits.Name(plan.Circuit)));
             ComboRow(c, "Plan de stratégie", "Les plans se préparent dans l'onglet Stratégie. Réglage commun à la page Course et au pitwall.", plans, () => S.StrategyPlan ?? "", key =>
             {
                 S.StrategyPlan = key.Length > 0 ? key : null;
@@ -290,7 +290,8 @@ namespace User.TeamPace
             var seen = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in _drivers)
                 foreach (var s in d.Sessions) seen.Add(s.TrackDisplayName + "|" + LmuCategoryStyle.GetShortName(s.CarClass));
-            foreach (var key in seen) options.Add(Option(key, key.Replace("|", "  ·  ")));
+            foreach (var key in seen.OrderBy(k => Circuits.Name(k.Split('|')[0]), StringComparer.CurrentCultureIgnoreCase))
+                options.Add(Option(key, Circuits.Name(key.Split('|')[0]) + "  ·  " + key.Split('|')[1]));
             return options;
         }
 

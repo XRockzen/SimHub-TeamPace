@@ -25,7 +25,8 @@ namespace User.TeamPace
         private readonly List<DriverView> _drivers;
         private readonly string _circuit, _classLabel;
         private DriverView _subject;
-        private readonly StackPanel _modes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        /// <summary>What the page adds to the menu: whose plan it is.</summary>
+        public readonly StackPanel Menu = new StackPanel();
         private readonly Grid _body = new Grid();
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -33,29 +34,21 @@ namespace User.TeamPace
         {
             _drivers = drivers; _circuit = circuit; _classLabel = classLabel;
             _subject = drivers.Find(d => d.Key == _subjectKey) ?? drivers.Find(d => d.DbPath == null) ?? drivers[0];
-            var root = new DockPanel();
-            DockPanel.SetDock(_modes, Dock.Top);
-            root.Children.Add(_modes);
-            root.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            Content = root;
-            BuildModes();
-            Run();
-        }
-
-        private void BuildModes()
-        {
-            _modes.Children.Clear();
-            if (_drivers.Count < 2) return;
-            _modes.Children.Add(Ui.T("Plan de travail de", 12.5, Ui.Muted));
-            foreach (var d in _drivers)
+            Content = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+            if (drivers.Count > 1)
             {
-                var driver = d;
-                var b = Ui.Button(d.DbPath == null ? d.Name + " (moi)" : d.Name, "Ses priorités face au tour idéal de l'équipe");
-                b.Margin = new Thickness(8, 0, 0, 0);
-                Ui.SetOn(b, driver == _subject);
-                b.Click += (s, e) => { _subject = driver; _subjectKey = driver.Key; BuildModes(); Run(); };
-                _modes.Children.Add(b);
+                Menu.Children.Add(Ui.MenuLine());
+                Menu.Children.Add(Ui.MenuLabel("Pilote"));
+                foreach (var d in drivers)
+                {
+                    var driver = d;
+                    var item = Ui.MenuItem(d.Name, "workdriver", null);
+                    item.IsChecked = d == _subject;
+                    item.Checked += (s, e) => { _subject = driver; _subjectKey = driver.Key; Run(); };
+                    Menu.Children.Add(item);
+                }
             }
+            Run();
         }
 
         // ─── Analysis ─────────────────────────────────────────────────────────
@@ -150,17 +143,12 @@ namespace User.TeamPace
             _body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
 
             var left = new StackPanel();
-            left.Children.Add(Kpis(r));
-
-            var title = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 8) };
             bool own = _subject.DbPath == null;
-            title.Children.Add(Ui.T(r.Priorities.Count > 0 ? (own ? "Tes " : "Les ") + r.Priorities.Count + " priorités" + (own ? "" : " de " + r.SubjectName) : "Aucune priorité nette", 16, Ui.Text, FontWeights.SemiBold));
-            var hint = Ui.T("  ⓘ", 13, Ui.Faint);
-            hint.ToolTip = "Classées par temps à gagner : le passage habituel (médian) dans chaque virage, comparé au meilleur passage de l'équipe. Un tour raté ne compte pas.";
-            title.Children.Add(hint);
-            left.Children.Add(title);
-            if (r.Priorities.Count == 0)
-                left.Children.Add(Ui.T("Les passages habituels sont proches du tour idéal dans tous les virages.", 13, Ui.Muted));
+            double gain = 0;
+            foreach (var p in r.Priorities) gain += p.Gain;
+            left.Children.Add(Ui.PanelTitle(r.Priorities.Count == 0 ? "Aucune priorité nette"
+                    : string.Format("{0}{1} priorité{2}{3}", own ? "Tes " : "Les ", r.Priorities.Count, r.Priorities.Count > 1 ? "s" : "", own ? "" : " de " + r.SubjectName),
+                r.Priorities.Count == 0 ? "Les passages habituels sont proches du tour idéal dans tous les virages." : string.Format(Inv, "{0:0.00} s à gagner par tour", gain), Records(r)));
             foreach (var p in r.Priorities) left.Children.Add(Card(p));
 
             left.Children.Add(AllCorners(r));
@@ -182,28 +170,22 @@ namespace User.TeamPace
             _body.Children.Add(side);
         }
 
-        private UIElement Kpis(CoachingEngine.Result r)
+        /// <summary>The three times the plan is about, at the right of the title.</summary>
+        private static UIElement Records(CoachingEngine.Result r)
         {
-            var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
-            double gain = 0;
-            foreach (var p in r.Priorities) gain += p.Gain;
-            grid.Children.Add(Kpi("TOUR IDÉAL DE L'ÉQUIPE", double.IsNaN(r.Ideal) ? "—" : Fmt.LapSec(r.Ideal), Ui.Amber, "le meilleur passage de chacun, virage par virage"));
-            grid.Children.Add(Kpi("RECORD DE L'ÉQUIPE", double.IsNaN(r.TeamRecord) ? "—" : Fmt.LapSec(r.TeamRecord), Ui.Green, r.TeamRecordBy ?? ""));
-            grid.Children.Add(Kpi("RECORD DE " + r.SubjectName.ToUpperInvariant(), double.IsNaN(r.SubjectRecord) ? "—" : Fmt.LapSec(r.SubjectRecord), Ui.Text,
-                double.IsNaN(r.Ideal) || double.IsNaN(r.SubjectRecord) ? "" : "+" + Fmt.Seconds(TimeSpan.FromSeconds(Math.Max(0, r.SubjectRecord - r.Ideal))) + " du tour idéal"));
-            grid.Children.Add(Kpi("À GAGNER (" + r.Priorities.Count + " PRIORITÉS)", string.Format(Inv, "−{0:0.00} s", gain), Ui.Text, "sur le passage habituel"));
-            return grid;
-        }
-
-        private static UIElement Kpi(string label, string value, Brush color, string sub)
-        {
-            var p = new StackPanel();
-            p.Children.Add(Ui.T(label, 11, Ui.Muted));
-            p.Children.Add(Ui.T(value, 19, color, FontWeights.SemiBold));
-            p.Children.Add(Ui.T(sub, 11.5, Ui.Faint));
-            var c = Ui.Card(p);
-            c.Margin = new Thickness(0, 0, 8, 0);
-            return c;
+            var line = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Action<string, double, Brush, string> add = (label, time, colour, tip) =>
+            {
+                var p = new StackPanel { Margin = new Thickness(26, 0, 0, 0), Background = Brushes.Transparent, ToolTip = tip };
+                p.Children.Add(Ui.T(label, 12, Ui.Muted));
+                p.Children.Add(Ui.T(double.IsNaN(time) ? "—" : Fmt.LapSec(time), 17, colour, FontWeights.SemiBold));
+                line.Children.Add(p);
+            };
+            add("Tour idéal", r.Ideal, Ui.Amber, "Le meilleur passage de chacun, virage par virage");
+            add("Record de l'équipe", r.TeamRecord, Ui.Green, r.TeamRecordBy);
+            add("Record de " + r.SubjectName, r.SubjectRecord, Ui.Text, double.IsNaN(r.Ideal) || double.IsNaN(r.SubjectRecord) ? null
+                : "+" + Fmt.Seconds(TimeSpan.FromSeconds(Math.Max(0, r.SubjectRecord - r.Ideal))) + " du tour idéal");
+            return line;
         }
 
         private UIElement Card(CoachingEngine.Priority p)
@@ -223,7 +205,8 @@ namespace User.TeamPace
             head.Children.Add(gain);
             var name = new StackPanel { Orientation = Orientation.Horizontal };
             name.Children.Add(Ui.T(string.Format(Inv, "{0} · {1} {2:0}°", p.Corner.Name, p.Corner.Left ? "gauche" : "droite", p.Corner.Angle), 16, Ui.Text, FontWeights.Bold));
-            name.Children.Add(Ui.T("   " + p.Against, 12, Ui.Muted));
+            // Only told when it is not the driver's own best
+            if (!p.Against.EndsWith("meilleur passage")) name.Children.Add(Ui.T("   " + p.Against, 12, Ui.Muted));
             head.Children.Add(name);
             panel.Children.Add(head);
 
@@ -247,9 +230,8 @@ namespace User.TeamPace
             phases.ToolTip = "Temps perdu dans chaque phase du virage";
             DockPanel.SetDock(phases, Dock.Left);
             mid.Children.Add(phases);
-            // What costs time first; the measures already at the level behind "détail"
-            var chips = new WrapPanel();
-            var more = new List<UIElement>();
+            // What costs time first
+            var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             foreach (var e in p.Evidence.OrderBy(x => x.Verdict))
             {
                 var bg = e.Verdict < 0 ? Color.FromArgb(46, 239, 138, 99) : e.Verdict > 0 ? Color.FromArgb(36, 102, 187, 106) : Color.FromArgb(30, 255, 255, 255);
@@ -259,29 +241,23 @@ namespace User.TeamPace
                     Background = Ui.Frozen(bg), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6),
                     Child = new TextBlock { Text = e.Text, FontSize = 12, Foreground = Ui.Frozen(fg) },
                 };
-                if (e.Verdict >= 0) { chip.Visibility = Visibility.Collapsed; more.Add(chip); }
                 chips.Children.Add(chip);
             }
-            if (more.Count > 0)
+            var foot = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            if (chips.Children.Count > 0)
             {
-                var link = Ui.T("détail (" + more.Count + ")", 12, Ui.Link);
-                link.Cursor = Cursors.Hand;
-                link.Margin = new Thickness(2, 3, 0, 6);
-                link.ToolTip = "Les autres mesures de ce virage";
-                link.MouseLeftButtonDown += (snd, ev) => { foreach (var c in more) c.Visibility = Visibility.Visible; link.Visibility = Visibility.Collapsed; };
-                chips.Children.Add(link);
+                chips.Visibility = Visibility.Collapsed;
+                var link = Ui.Button("Mesures", "Les mesures de ce virage, face au meilleur passage");
+                link.Margin = new Thickness(0, 0, 8, 0);
+                link.Click += (snd, ev) => { bool open = chips.Visibility != Visibility.Visible; chips.Visibility = open ? Visibility.Visible : Visibility.Collapsed; Ui.SetOn(link, open); };
+                foot.Children.Add(link);
             }
-            mid.Children.Add(chips);
-            panel.Children.Add(mid);
-
-            var foot = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var go = Ui.Button("Voir dans la télémétrie →", "Ouvre les deux tours superposés, zoomés sur ce virage");
-            go.Foreground = Ui.Link;
-            DockPanel.SetDock(go, Dock.Right);
+            var go = Ui.Button("Télémétrie →", "Les deux tours superposés, zoomés sur ce virage\n" + p.Basis);
             go.Click += (s, e) => OpenTelemetry(p);
             foot.Children.Add(go);
-            foot.Children.Add(Ui.T(p.Basis, 12, Ui.Faint));
-            panel.Children.Add(foot);
+            mid.Children.Add(foot);
+            panel.Children.Add(mid);
+            panel.Children.Add(chips);
 
             var card = Ui.Card(panel, new Thickness(14, 12, 14, 12));
             card.Margin = new Thickness(0, 0, 0, 10);
@@ -307,12 +283,10 @@ namespace User.TeamPace
 
         private UIElement AllCorners(CoachingEngine.Result r)
         {
-            var exp = new Expander
-            {
-                Header = Ui.T(string.Format("Tous les virages ({0})", r.Corners.Count), 13, Ui.Link),
-                Margin = new Thickness(0, 4, 0, 0), Foreground = Ui.Text,
-            };
-            var table = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var table = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+            var all = Ui.Button("Tous les virages");
+            all.HorizontalAlignment = HorizontalAlignment.Left;
+            all.Click += (s, e) => { bool open = table.Visibility != Visibility.Visible; table.Visibility = open ? Visibility.Visible : Visibility.Collapsed; Ui.SetOn(all, open); };
             var widths = new[] { 150.0, 110, 110, 110, 100, 140 };
             Func<string[], Brush, bool, UIElement> row = (cells, color, head) =>
             {
@@ -337,8 +311,10 @@ namespace User.TeamPace
                     c.Gain > 0.005 ? string.Format(Inv, "−{0:0.00} s", c.Gain) : "—",
                     c.Phase ?? "",
                 }, c.Gain > 0.1 ? Ui.Amber : Ui.Muted, false));
-            exp.Content = table;
-            return exp;
+            var host = new StackPanel { Margin = new Thickness(0, 2, 0, 0) };
+            host.Children.Add(all);
+            host.Children.Add(table);
+            return host;
         }
 
         private static string Initials(string name)

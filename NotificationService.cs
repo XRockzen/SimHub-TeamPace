@@ -214,7 +214,7 @@ namespace User.TeamPace
                                         news.Add(new TeamNotification
                                         {
                                             Kind = "retaken", Circuit = kv.Value.Circuit, ClassLabel = kv.Value.CarClassLabel,
-                                            Title = string.Format("Tu as repris le record à {0} · {1}", kv.Value.Circuit, kv.Value.CarClassLabel),
+                                            Title = string.Format("Tu as repris le record à {0} · {1}", Circuits.Name(kv.Value.Circuit), kv.Value.CarClassLabel),
                                             Detail = string.Format("{0}, {1} devant {2}", kv.Value.BestLap, Gap(theirs.BestTicks - kv.Value.BestTicks), m.Key.Name),
                                         });
                                 }
@@ -244,14 +244,14 @@ namespace User.TeamPace
                     news.Add(new TeamNotification
                     {
                         Kind = "record", Circuit = r.Circuit, ClassLabel = r.CarClassLabel,
-                        Title = string.Format("{0} a battu ton record à {1} · {2}", mate.Name, r.Circuit, r.CarClassLabel),
+                        Title = string.Format("{0} a battu ton record à {1} · {2}", mate.Name, Circuits.Name(r.Circuit), r.CarClassLabel),
                         Detail = string.Format("{0}, {1} de mieux que toi", r.BestLap, Gap(mine.BestTicks - r.BestTicks)),
                     });
                 else if (known)
                     news.Add(new TeamNotification
                     {
                         Kind = "improved", Circuit = r.Circuit, ClassLabel = r.CarClassLabel,
-                        Title = string.Format("{0} a amélioré son record à {1} · {2}", mate.Name, r.Circuit, r.CarClassLabel),
+                        Title = string.Format("{0} a amélioré son record à {1} · {2}", mate.Name, Circuits.Name(r.Circuit), r.CarClassLabel),
                         Detail = string.Format("{0} (−{1}){2}", r.BestLap, Gap(prev - r.BestTicks),
                             !iHave ? "" : r.BestTicks < mine.BestTicks
                                 ? string.Format(", {0} devant toi", Gap(mine.BestTicks - r.BestTicks))
@@ -265,10 +265,10 @@ namespace User.TeamPace
                 if (seen.Contains(s.FileId)) continue;
                 int pos = s.ClassPosition > 0 ? s.ClassPosition : s.Position;
                 if (s.IsRace && s.IsFinished && pos == 1)
-                    news.Add(SessionNews("win", mate, s, string.Format("{0} a gagné une course à {1}", mate.Name, s.TrackDisplayName),
+                    news.Add(SessionNews("win", mate, s, string.Format("{0} a gagné une course à {1}", mate.Name, Circuits.Name(s.TrackDisplayName)),
                                          string.Format("{0} · {1:dd/MM HH:mm}", new LmuSessionRow { Record = s }.Position, s.SessionDate)));
                 else if (s.IsRace && s.IsFinished && pos > 1 && pos <= 3)
-                    news.Add(SessionNews("podium", mate, s, string.Format("{0} est monté sur le podium à {1}", mate.Name, s.TrackDisplayName),
+                    news.Add(SessionNews("podium", mate, s, string.Format("{0} est monté sur le podium à {1}", mate.Name, Circuits.Name(s.TrackDisplayName)),
                                          string.Format("{0} · {1:dd/MM HH:mm}", new LmuSessionRow { Record = s }.Position, s.SessionDate)));
 
                 foreach (var m in mySessions)
@@ -285,7 +285,7 @@ namespace User.TeamPace
                     {
                         Kind = "common", SessionFileId = m.FileId, DriverKey = null, Circuit = s.TrackDisplayName,
                         ClassLabel = LmuCategoryStyle.GetShortName(s.CarClass),
-                        Title = string.Format("Session commune avec {0} à {1} du {2:dd/MM}", mate.Name, s.TrackDisplayName, s.SessionDate),
+                        Title = string.Format("Session commune avec {0} à {1} du {2:dd/MM}", mate.Name, Circuits.Name(s.TrackDisplayName), s.SessionDate),
                         Detail = detail,
                     });
                     break;

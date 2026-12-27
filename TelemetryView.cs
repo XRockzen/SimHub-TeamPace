@@ -62,13 +62,14 @@ namespace User.TeamPace
         private readonly Dictionary<string, List<TeleLapRef>> _laps = new Dictionary<string, List<TeleLapRef>>();
         private readonly List<Slot> _slots = new List<Slot>();
 
-        private readonly StackPanel _slotPanel = new StackPanel();
-        private readonly WrapPanel _toggles = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
+        /// <summary>What the page adds to the menu: the curves shown.</summary>
+        public readonly StackPanel Menu = new StackPanel();
+        private readonly Button _add = Ui.Button("+ Ajouter un tour");
         private readonly TelemetryChart _chart = new TelemetryChart();
         private readonly TrackMap _map = new TrackMap();
         private readonly Border _mapHost = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(13, 255, 255, 255)), CornerRadius = new CornerRadius(8),
+            Background = Ui.Panel, CornerRadius = new CornerRadius(7),
             Padding = new Thickness(4),
         };
         private readonly TextBlock _mapHint = new TextBlock
@@ -134,7 +135,7 @@ namespace User.TeamPace
                 if (!laps.Exists(l => l.SessionKey == slot.SessionKey))
                 {
                     slot.SessionKey = null;
-                    slot.Note = "séance sans télémétrie : meilleur tour du circuit";
+                    slot.Note = "session sans télémétrie : meilleur tour du circuit";
                 }
             }
             slot.Lap = p.LapNum > 0 && slot.SessionKey != null
@@ -196,11 +197,15 @@ namespace User.TeamPace
         {
             var root = new DockPanel();
 
-            var top = new StackPanel();
-            DockPanel.SetDock(top, Dock.Top);
-            top.Children.Add(_slotPanel);
-            top.Children.Add(_toggles);
-            root.Children.Add(top);
+            _add.Click += (s, e) =>
+            {
+                _slots.Add(CreateSlot(_slots.Count > 0 ? _slots[0].Driver : _drivers[0], new Preset()));
+                _open = _slots[_slots.Count - 1];   // straight to choosing it
+                Reload(true);
+            };
+            var title = Ui.PanelTitle("Télémétrie", null, _add);
+            DockPanel.SetDock(title, Dock.Top);
+            root.Children.Add(title);
 
             // Map header: what the map does and the enlarge button, right on top of it
             var mapHeader = new DockPanel { Margin = new Thickness(4, 2, 2, 4) };
@@ -222,7 +227,7 @@ namespace User.TeamPace
             _btnLarge.SetResourceReference(StyleProperty, "SmallBtn");
             _btnLarge.Click += (s, e) => { _large = !_large; ApplyLayout(); };
 
-            BuildToggles();
+            BuildMenu();
             ApplyLayout();
             return root;
         }
@@ -267,7 +272,8 @@ namespace User.TeamPace
 
             _map.IsLarge = _large;
             _map.InvalidateVisual();
-            if (_toggles.Children.Count > 0) { BuildToggles(); _chart.SetVisible(VisibleList()); }
+            BuildMenu();
+            _chart.SetVisible(VisibleList());
             _btnLarge.Content = _large ? "⤡ Réduire" : "⤢ Agrandir";
             _mapHint.Text = "Carte";
         }
@@ -279,32 +285,25 @@ namespace User.TeamPace
             else _chart.SetView(dist - 150, dist + 150);
         }
 
-        private void BuildToggles()
+        private void BuildMenu()
         {
-            _toggles.Children.Clear();
-            _toggles.Children.Add(new TextBlock { Text = "Courbes", FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(166, 255, 255, 255)),
-                                                  VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+            Menu.Children.Clear();
+            Menu.Children.Add(Ui.MenuLine());
+            Menu.Children.Add(Ui.MenuLabel("Courbes"));
             foreach (var c in TelemetryChart.Channels)
             {
                 var channel = c;
-                var cb = new CheckBox
+                if (c == TeleChannel.Heart && !_hasHeart) continue;
+                Ui.MenuSwitch(Menu, TelemetryChart.Title(c).Split(' ')[0], null, Visible.Contains(c), on =>
                 {
-                    Content = TelemetryChart.Title(c).Split(' ')[0], IsChecked = Visible.Contains(c), FontSize = 12,
-                    Foreground = Brushes.White, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center,
-                };
-                cb.Checked   += (s, e) => { Visible.Add(channel);    _chart.SetVisible(VisibleList()); };
-                cb.Unchecked += (s, e) => { Visible.Remove(channel); _chart.SetVisible(VisibleList()); };
-                _toggles.Children.Add(cb);
+                    if (on) Visible.Add(channel); else Visible.Remove(channel);
+                    _chart.SetVisible(VisibleList());
+                });
             }
+            if (!_hasHeart) return;
             // The heart rate on the map, in place of the lap's colour
-            var heat = new CheckBox
-            {
-                Content = "♥ sur la carte", IsChecked = _heatMap, FontSize = 12, Foreground = Brushes.White, Margin = new Thickness(0, 0, 14, 0),
-                VerticalAlignment = VerticalAlignment.Center, ToolTip = "Colore le premier tour avec cardio selon le BPM : vert calme, rouge tendu",
-            };
-            heat.Checked   += (s, e) => { _heatMap = true;  Reload(true); };
-            heat.Unchecked += (s, e) => { _heatMap = false; Reload(true); };
-            _toggles.Children.Add(heat);
+            Menu.Children.Add(Ui.MenuLine());
+            Ui.MenuSwitch(Menu, "Cardio sur la carte", "Colore le premier tour avec cardio selon le BPM : vert calme, rouge tendu", _heatMap, on => { _heatMap = on; Reload(true); });
         }
 
         private List<TeleChannel> VisibleList()
@@ -315,43 +314,17 @@ namespace User.TeamPace
             return list;
         }
 
-        private void BuildSlotRows()
+        private Slot _open;   // the lap being chosen: its lists are under its line
+
+        /// <summary>Under a lap's line: whose lap, which session, which lap.</summary>
+        private UIElement BuildChoice(Slot slot)
         {
             _building = true;
-            _slotPanel.Children.Clear();
-            for (int i = 0; i < _slots.Count; i++) _slotPanel.Children.Add(BuildSlotRow(_slots[i], i));
-
-            if (_slots.Count < MaxSlots)
-            {
-                var add = new Button { Content = "+ Ajouter un tour", HorizontalAlignment = HorizontalAlignment.Left,
-                                       Margin = new Thickness(0, 2, 0, 0) };
-                add.SetResourceReference(StyleProperty, "SmallBtn");   // resolved once in the page
-                add.Click += (s, e) =>
-                {
-                    var d = _slots.Count > 0 ? _slots[0].Driver : _drivers[0];
-                    _slots.Add(CreateSlot(d, new Preset()));
-                    Reload(true);
-                };
-                _slotPanel.Children.Add(add);
-            }
-            _building = false;
-        }
-
-        private UIElement BuildSlotRow(Slot slot, int index)
-        {
-            var brush = new SolidColorBrush(slot.Color);
-            var grid = new Grid { Margin = new Thickness(0, 0, 0, 5) };
-            foreach (var w in new[] { 5.0, 170, 300, 250, -1, 30 })
-                grid.ColumnDefinitions.Add(new ColumnDefinition
-                {
-                    Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w),
-                });
-
-            var bar = new Border { Background = brush, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 1, 0, 1) };
-            grid.Children.Add(bar);
+            var grid = new Grid { Margin = new Thickness(8, 2, 8, 8) };
+            foreach (var w in new[] { 1.0, 2.2, 1.6 }) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
 
             // Driver
-            var cbDriver = Combo(1);
+            var cbDriver = Combo(0);
             foreach (var d in _drivers) cbDriver.Items.Add(new Item { Value = d, Text = d.DbPath == null ? d.Name + " (moi)" : d.Name });
             cbDriver.SelectedIndex = _drivers.IndexOf(slot.Driver);
             cbDriver.SelectionChanged += (s, e) =>
@@ -367,8 +340,8 @@ namespace User.TeamPace
             var laps = _laps[slot.Driver.Key];
 
             // Session
-            var cbSession = Combo(2);
-            cbSession.Items.Add(new Item { Value = null, Text = "Toutes les séances  ·  meilleurs tours" });
+            var cbSession = Combo(1);
+            cbSession.Items.Add(new Item { Value = null, Text = "Toutes les sessions  ·  meilleurs tours" });
             var sessions = new List<TeleLapRef>();
             var seen = new HashSet<string>();
             foreach (var l in laps) if (seen.Add(l.SessionKey)) sessions.Add(l);
@@ -398,7 +371,7 @@ namespace User.TeamPace
             grid.Children.Add(cbSession);
 
             // Lap
-            var cbLap = Combo(3);
+            var cbLap = Combo(2);
             var lapItems = LapItems(laps, slot.SessionKey);
             int selLap = -1;
             foreach (var it in lapItems)
@@ -417,51 +390,13 @@ namespace User.TeamPace
             };
             grid.Children.Add(cbLap);
 
-            // Summary
-            var info = new TextBlock { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
-                                       TextTrimming = TextTrimming.CharacterEllipsis };
-            Grid.SetColumn(info, 4);
-            if (slot.Lap == null)
-                info.Inlines.Add(new System.Windows.Documents.Run(laps.Count == 0
-                    ? "aucune télémétrie sur ce circuit" : "aucun tour") { Foreground = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255)), FontStyle = FontStyles.Italic });
-            else
-            {
-                info.Inlines.Add(new System.Windows.Documents.Run(Fmt.LapSec(slot.Lap.LapSec)) { Foreground = brush, FontWeight = FontWeights.SemiBold });
-                if (index == 0)
-                    info.Inlines.Add(new System.Windows.Documents.Run("   référence") { Foreground = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)) });
-                else if (_slots[0].Lap != null)
-                {
-                    double gap = slot.Lap.LapSec - _slots[0].Lap.LapSec;
-                    info.Inlines.Add(new System.Windows.Documents.Run(string.Format(Inv, "   {0}{1:0.000} s", gap >= 0 ? "+" : "−", Math.Abs(gap)))
-                    {
-                        Foreground = new SolidColorBrush(gap <= 0 ? Color.FromRgb(0x66, 0xBB, 0x6A) : Color.FromRgb(0xEF, 0x9A, 0x9A)),
-                    });
-                    // Read from this lap's side: minus = faster than the reference
-                    info.Inlines.Add(new System.Windows.Documents.Run(Math.Abs(gap) < 0.0005 ? "  même temps" : gap < 0 ? "  plus rapide" : "  plus lent")
-                    {
-                        Foreground = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)),
-                    });
-                    info.ToolTip = string.Format(Inv, "Ce tour est {0:0.000} s {1} que la référence (1re ligne).\nVert = plus rapide qu'elle, rouge = plus lent.", Math.Abs(gap), gap < 0 ? "plus rapide" : "plus lent");
-                }
-                if (!string.IsNullOrEmpty(slot.Note))
-                    info.Inlines.Add(new System.Windows.Documents.Run("   (" + slot.Note + ")") { Foreground = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), FontStyle = FontStyles.Italic });
-            }
-            grid.Children.Add(info);
-
-            if (_slots.Count > 1)
-            {
-                var remove = new TextBlock { Text = "✕", FontSize = 13, Opacity = 0.6, Cursor = Cursors.Hand, ToolTip = "Retirer ce tour",
-                                             VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                remove.MouseLeftButtonDown += (s, e) => { _slots.Remove(slot); Reload(true); e.Handled = true; };
-                Grid.SetColumn(remove, 5);
-                grid.Children.Add(remove);
-            }
+            _building = false;
             return grid;
         }
 
         private static ComboBox Combo(int column)
         {
-            var cb = new ComboBox { Height = 24, FontSize = 12, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            var cb = new ComboBox { Height = 26, FontSize = 12, Margin = new Thickness(column == 0 ? 0 : 8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                                     MaxDropDownHeight = 420 };
             Grid.SetColumn(cb, column);
             return cb;
@@ -512,7 +447,6 @@ namespace User.TeamPace
         {
             AssignColors();
             SyncPresets();
-            BuildSlotRows();
 
             var traces = new List<TelemetryChart.Trace>();
             foreach (var s in _slots)
@@ -531,7 +465,8 @@ namespace User.TeamPace
                 catch (Exception ex) { SimHub.Logging.Current.Warn("[TeamPace] Heart rate on the trace: " + ex.Message); }
                 traces.Add(new TelemetryChart.Trace { Data = s.Trace, Color = s.Color, Heart = s.Heart });
             }
-            _hasHeart = traces.Exists(t => t.Heart != null);
+            bool heart = traces.Exists(t => t.Heart != null);
+            if (heart != _hasHeart) { _hasHeart = heart; BuildMenu(); }
 
             // Time gap to the first lap, at each of its points
             if (traces.Count > 0)
@@ -554,7 +489,7 @@ namespace User.TeamPace
             foreach (var kv in _laps) any |= kv.Value.Count > 0;
             _empty.Visibility = traces.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _empty.Text = any
-                ? "Choisissez un tour ci-dessus."
+                ? "Cliquez sur un nom ci-dessus pour choisir un tour."
                 : "Aucune télémétrie sur ce circuit pour les pilotes affichés.\n\nLMU enregistre la télémétrie de chaque relais : cliquez sur « ⟳ Tout mettre à jour » " +
                   "pour l'extraire et récupérer celle de vos coéquipiers. Elle est aussi extraite automatiquement à la fin de chaque session.";
             _chart.Visibility = traces.Count == 0 ? Visibility.Hidden : Visibility.Visible;
@@ -583,7 +518,7 @@ namespace User.TeamPace
             _map.SetData(_model, lines, length);
             _map.SetView(_chart.ViewStart, _chart.ViewEnd);
             UpdateCorners();
-            UpdateReadout(double.NaN);
+            BuildReadout();
         }
 
         /// <summary>Lap line on the map: centre line + lateral offset when the track model allows it.</summary>
@@ -614,11 +549,10 @@ namespace User.TeamPace
             if (_model == null || _model.Corners.Count == 0 || refSlot == null) return;
 
             var others = _slots.FindAll(x => x != refSlot && x.Trace != null);
-            _cornerPanel.Children.Add(new TextBlock
-            {
-                Text = others.Count > 0 ? "Virages  ·  écart sur la référence  (vert : plus rapide qu'elle)" : "Virages  ·  temps de passage",
-                FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(166, 255, 255, 255)), Margin = new Thickness(0, 0, 0, 4),
-            });
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 6) };
+            head.Children.Add(Ui.T("Virages", 14, Ui.Text, FontWeights.SemiBold));
+            head.Children.Add(Ui.HelpMark(others.Count > 0 ? "Temps gagné (vert) ou perdu (rouge) face au premier tour. Clic sur un virage : zoom." : "Temps de passage. Clic sur un virage : zoom."));
+            _cornerPanel.Children.Add(head);
 
             var sectors = _model.CornerSectors();
             for (int i = 0; i < _model.Corners.Count; i++)
@@ -627,14 +561,14 @@ namespace User.TeamPace
                 double a = sectors[i].Key, b = Math.Min(sectors[i].Value, refSlot.Trace.DistAt(refSlot.Trace.N - 1));
                 foreach (var o in others) b = Math.Min(b, o.Trace.DistAt(o.Trace.N - 1));
                 var grid = new Grid();
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
                 foreach (var o in (others.Count > 0 ? others : new List<Slot> { refSlot }))
                     grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
                 grid.Children.Add(new TextBlock
                 {
                     Text = string.Format(Inv, "{0}  {1}  {2:0}°", c.Name, c.Left ? "gauche" : "droite", c.Angle),
-                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(220, 255, 200, 87)),
+                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)),
                 });
                 int col = 1;
                 double tr = refSlot.Trace.TimeAt(b) - refSlot.Trace.TimeAt(a);
@@ -680,75 +614,114 @@ namespace User.TeamPace
                 row.Background = row.Tag == current ? new SolidColorBrush(Color.FromArgb(36, 255, 200, 87)) : Brushes.Transparent;
         }
 
-        private static readonly string[] ReadoutHeads = { "Δ", "Vitesse", "Rapport", "Accél.", "Frein", "Volant", "Régime", "Placement" };
+        // ─── The laps, and the values under the mouse ─────────────────────────
 
-        /// <summary>
-        /// One line per lap above the curves: the values under the cursor, big enough to read
-        /// while sweeping, or each lap's summary when the mouse is elsewhere.
-        /// </summary>
-        private void UpdateReadout(double dist)
+        private static readonly string[] Heads = { "Écart", "Vitesse", "Rapport", "Accél.", "Frein", "Volant", "Régime", "Placement", "Cardio" };
+        private static readonly double[] HeadWidths = { 86, 86, 64, 64, 64, 68, 72, 88, 70 };
+        private static readonly int[] DropOrder = { 6, 5, 7, 2, 8, 4, 3 };   // the values that go away when the room is short
+        private readonly Dictionary<Slot, TextBlock[]> _values = new Dictionary<Slot, TextBlock[]>();
+        private TextBlock _where;
+
+        /// <summary>One line per lap: its name (a click opens its lists), then the values under the mouse.</summary>
+        private void BuildReadout()
         {
             _readout.Children.Clear();
             _readout.RowDefinitions.Clear();
+            _values.Clear();
             if (_readout.ColumnDefinitions.Count == 0)
             {
-                _readout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 220 });
-                foreach (var w in new[] { 82.0, 86, 64, 64, 64, 68, 82, 96, 70 }) _readout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
+                for (int c = 0; c < Heads.Length + 2; c++) _readout.ColumnDefinitions.Add(new ColumnDefinition());
+                _readout.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+                _readout.ColumnDefinitions[Heads.Length + 1].Width = new GridLength(30);
+                _readout.SizeChanged += (s, e) => FitReadout();
             }
-            // The heart rate column, only when a lap shown has one
-            _readout.ColumnDefinitions[9].Width = new GridLength(_hasHeart ? 70 : 0);
-            int cols = _hasHeart ? 9 : 8;
-            var live = _slots.Where(x => x.Trace != null).ToList();
-            _readout.Visibility = live.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (live.Count == 0) return;
-            bool cursor = !double.IsNaN(dist);
-            var muted = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255));
+            FitReadout();
+            _add.Visibility = _slots.Count < MaxSlots ? Visibility.Visible : Visibility.Collapsed;
 
             _readout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var bg = new Border { Background = new SolidColorBrush(Color.FromArgb(13, 255, 255, 255)), CornerRadius = new CornerRadius(6) };
-            Grid.SetColumnSpan(bg, cols + 1); Grid.SetRowSpan(bg, live.Count + 1);
+            var bg = new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7) };
+            Grid.SetColumnSpan(bg, Heads.Length + 2);
             _readout.Children.Add(bg);
-            AddCell(new TextBlock { Text = cursor ? string.Format(Inv, "À {0:0} m", dist) : "Sous la souris",
-                                    FontSize = 12, Foreground = cursor ? Brushes.White : muted, FontWeight = cursor ? FontWeights.SemiBold : FontWeights.Normal }, 0, 0);
-            for (int c = 0; c < ReadoutHeads.Length; c++)
-                AddCell(new TextBlock { Text = ReadoutHeads[c], FontSize = 11.5, Foreground = muted, HorizontalAlignment = HorizontalAlignment.Right }, 0, c + 1);
-            if (_hasHeart) AddCell(new TextBlock { Text = "Cardio", FontSize = 11.5, Foreground = muted, HorizontalAlignment = HorizontalAlignment.Right }, 0, 9);
+            _where = Ui.T("", 12, Ui.Muted);
+            AddCell(_where, 0, 0);
+            for (int c = 0; c < Heads.Length; c++) AddCell(Right(Ui.T(Heads[c], 12, Ui.Faint)), 0, c + 1);
 
-            Slot refSlot = live[0];
             int row = 1;
-            foreach (var s in live)
+            foreach (var slot in _slots)
             {
-                var t = s.Trace;
-                var brush = new SolidColorBrush(s.Color);
+                var s = slot;
                 _readout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var name = new Border
+                AddCell(NameOf(s), row, 0);
+                var vals = new TextBlock[Heads.Length];
+                for (int k = 0; k < Heads.Length; k++) AddCell(Right(vals[k] = Ui.T("", 15, Ui.Text, FontWeights.SemiBold)), row, k + 1);
+                _values[s] = vals;
+                if (_slots.Count > 1)
                 {
-                    BorderBrush = brush, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(7, 0, 0, 0),
-                    Child = new TextBlock
-                    {
-                        Text = string.Format("{0}  ·  T{1}  ·  {2}", s.Driver.Name, s.Lap.LapNum, Fmt.LapSec(s.Lap.LapSec)),
-                        FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = brush, TextTrimming = TextTrimming.CharacterEllipsis,
-                        ToolTip = s.Lap.SessionLabel + (s.Lap.Remark != null ? "  ·  " + s.Lap.Remark : ""),
-                    },
-                };
-                AddCell(name, row, 0);
+                    var remove = new TextBlock { Text = "✕", FontSize = 12, Foreground = Ui.Faint, Cursor = Cursors.Hand, ToolTip = "Retirer ce tour", HorizontalAlignment = HorizontalAlignment.Center };
+                    remove.MouseLeftButtonDown += (snd, e) => { _slots.Remove(s); Reload(true); e.Handled = true; };
+                    AddCell(remove, row, Heads.Length + 1);
+                }
+                row++;
+                if (_open != s) continue;
+                _readout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var choice = BuildChoice(s);
+                Grid.SetRow(choice, row); Grid.SetColumnSpan(choice, Heads.Length + 2);
+                _readout.Children.Add(choice);
+                row++;
+            }
+            Grid.SetRowSpan(bg, row);
+            UpdateReadout(double.NaN);
+        }
 
-                var vals = new string[9];
-                for (int k = 0; k < 9; k++) vals[k] = "—";
-                Brush gapBrush = Brushes.White;
-                if (cursor && dist >= t.FirstDist && dist <= t.DistAt(t.N - 1))
+        private static TextBlock Right(TextBlock t) { t.HorizontalAlignment = HorizontalAlignment.Right; return t; }
+
+        private void FitReadout()
+        {
+            var hidden = new HashSet<int>();
+            if (!_hasHeart) hidden.Add(8);
+            double need = 250;
+            for (int k = 0; k < Heads.Length; k++) if (!hidden.Contains(k)) need += HeadWidths[k];
+            foreach (var k in DropOrder)
+                if (_readout.ActualWidth > 0 && need > _readout.ActualWidth && hidden.Add(k)) need -= HeadWidths[k];
+            for (int k = 0; k < Heads.Length; k++) _readout.ColumnDefinitions[k + 1].Width = new GridLength(hidden.Contains(k) ? 0 : HeadWidths[k]);
+        }
+
+        private FrameworkElement NameOf(Slot s)
+        {
+            var brush = Ui.Frozen(s.Color);
+            var line = new DockPanel { LastChildFill = false };
+            var arrow = Ui.T(_open == s ? "▴" : "▾", 12, Ui.Muted);
+            arrow.Margin = new Thickness(8, 0, 0, 0);
+            var text = Ui.T(s.Driver.Name + (s.Lap != null ? "  ·  " + Fmt.LapSec(s.Lap.LapSec) + "  ·  tour " + s.Lap.LapNum
+                : _laps[s.Driver.Key].Count == 0 ? "  ·  aucune télémétrie" : "  ·  aucun tour"), 13, brush, FontWeights.SemiBold);
+            line.Children.Add(text);
+            DockPanel.SetDock(arrow, Dock.Left);
+            line.Children.Add(arrow);
+            var name = new Border
+            {
+                BorderBrush = brush, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(8, 3, 4, 3), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = line,
+                ToolTip = (s.Lap != null ? s.Lap.SessionLabel + (s.Lap.Remark != null ? "  ·  " + s.Lap.Remark : "") + "\n" : "") + (string.IsNullOrEmpty(s.Note) ? "" : s.Note + "\n") + "Clic : choisir un autre tour",
+            };
+            name.MouseLeftButtonDown += (snd, e) => { _open = _open == s ? null : s; BuildReadout(); e.Handled = true; };
+            return name;
+        }
+
+        private void UpdateReadout(double dist)
+        {
+            if (_where == null) return;
+            bool cursor = !double.IsNaN(dist);
+            _where.Text = cursor ? string.Format(Inv, "À {0:0} m", dist) : "";
+            var reference = _slots.Find(x => x.Trace != null);
+            foreach (var kv in _values)
+            {
+                var s = kv.Key;
+                var t = s.Trace;
+                var vals = new string[Heads.Length];
+                double gap = double.NaN;
+                if (t != null && cursor && dist >= t.FirstDist && dist <= t.DistAt(t.N - 1))
                 {
                     int i = t.IndexAt(dist);
-                    if (s != refSlot)
-                    {
-                        double tr = refSlot.Trace.TimeAt(dist), ts = t.TimeAt(dist);
-                        if (!double.IsNaN(tr) && !double.IsNaN(ts))
-                        {
-                            vals[0] = string.Format(Inv, "{0}{1:0.000}", ts - tr >= 0 ? "+" : "−", Math.Abs(ts - tr));
-                            gapBrush = ts - tr > 0 ? Ui.Red : Ui.Green;
-                        }
-                    }
-                    else vals[0] = "réf.";
+                    gap = t.TimeAt(dist) - reference.Trace.TimeAt(dist);
                     vals[1] = string.Format(Inv, "{0:0} km/h", t.Speed[i]);
                     vals[2] = t.Gear[i] < 0 ? "R" : t.Gear[i] == 0 ? "N" : t.Gear[i].ToString(Inv);
                     vals[3] = string.Format(Inv, "{0:0} %", t.Throttle[i]);
@@ -758,8 +731,10 @@ namespace User.TeamPace
                     if (t.HasLateral) vals[7] = string.Format(Inv, "{0:0.0} m {1}", Math.Abs(t.Lateral[i]), t.Lateral[i] > 0 ? "dr." : "g.");
                     if (s.Heart != null && !float.IsNaN(s.Heart[i])) vals[8] = string.Format(Inv, "♥ {0:0}", s.Heart[i]);
                 }
-                else if (!cursor)
+                else if (t != null && !cursor)
                 {
+                    // Over the whole lap
+                    gap = s.Lap.LapSec - reference.Lap.LapSec;
                     float top = 0;
                     for (int i = 0; i < t.N; i++) top = Math.Max(top, t.Speed[i]);
                     vals[1] = string.Format(Inv, "max {0:0}", top);
@@ -770,20 +745,16 @@ namespace User.TeamPace
                         vals[8] = string.Format(Inv, "max {0:0}", hmax);
                     }
                 }
-                for (int k = 0; k < cols; k++)
-                    AddCell(new TextBlock
-                    {
-                        Text = vals[k], FontSize = 15, FontWeight = FontWeights.SemiBold,
-                        Foreground = k == 0 ? gapBrush : vals[k] == "—" ? muted : Brushes.White,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                    }, row, k + 1);
-                row++;
+                if (s == reference) vals[0] = _slots.Count > 1 ? "réf." : "";
+                else if (!double.IsNaN(gap)) vals[0] = string.Format(Inv, "{0}{1:0.000}", gap >= 0 ? "+" : "−", Math.Abs(gap));
+                kv.Value[0].Foreground = s == reference ? Ui.Muted : gap > 0 ? Ui.Red : Ui.Green;
+                for (int k = 0; k < Heads.Length; k++) kv.Value[k].Text = vals[k] ?? "";
             }
         }
 
         private void AddCell(FrameworkElement e, int row, int col)
         {
-            e.Margin = new Thickness(col == 0 ? 8 : 4, row == 0 ? 5 : 2, col == 8 ? 10 : 4, 3);
+            e.Margin = new Thickness(col == 0 ? 8 : 4, row == 0 ? 6 : 2, 4, 4);
             e.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(e, row); Grid.SetColumn(e, col);
             _readout.Children.Add(e);

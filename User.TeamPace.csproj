@@ -105,6 +105,11 @@
     <Compile Include="DriverTable.cs" />
     <Compile Include="CareerFaceView.cs" />
     <Compile Include="HistoryView.cs" />
+    <Compile Include="Circuits.cs" />
+    <Compile Include="SessionEvent.cs" />
+    <Compile Include="CircuitView.cs" />
+    <Compile Include="SessionLaps.cs" />
+    <Compile Include="SessionView.cs" />
     <Compile Include="NotificationService.cs" />
     <Compile Include="CoachingEngine.cs" />
     <Compile Include="CoachingView.cs" />
@@ -136,12 +141,6 @@
     <Compile Include="CareerColumn.xaml.cs">
       <DependentUpon>CareerColumn.xaml</DependentUpon>
     </Compile>
-    <Compile Include="SessionListColumn.xaml.cs">
-      <DependentUpon>SessionListColumn.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="AnalysisColumn.xaml.cs">
-      <DependentUpon>AnalysisColumn.xaml</DependentUpon>
-    </Compile>
     <Compile Include="ActivityChartRenderer.cs" />
     <Compile Include="GlobalActivityChartRenderer.cs" />
     <Compile Include="BestLapRecord.cs" />
@@ -172,14 +171,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="CareerColumn.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Include="SessionListColumn.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Include="AnalysisColumn.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

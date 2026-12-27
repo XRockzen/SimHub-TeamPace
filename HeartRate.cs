@@ -162,7 +162,7 @@ namespace User.TeamPace
                 if (!Sessions.TryGetValue(key, out laps))
                 {
                     laps = LmuSessionStore.GetLapsForSession(r.Session.FileId, r.Driver.DbPath);
-                    try { AnalysisColumn.MergeLiveData(r.Session, laps, r.Driver.DbPath); }
+                    try { SessionLaps.MergeLiveData(r.Session, laps, r.Driver.DbPath); }
                     catch (Exception ex) { SimHub.Logging.Current.Warn("[TeamPace] Heart rate lookup: " + ex.Message); }
                     Sessions[key] = laps;
                 }

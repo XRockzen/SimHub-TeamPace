@@ -140,6 +140,19 @@ namespace User.TeamPace
             menu.Children.Add(wrap);
         }
 
+        /// <summary>An on/off switch of the menu.</summary>
+        public static void MenuSwitch(Panel menu, string text, string tip, bool on, Action<bool> set)
+        {
+            var line = new DockPanel { Margin = new Thickness(12, 4, 4, 4), ToolTip = tip, Background = Brushes.Transparent };
+            var sw = new System.Windows.Controls.Primitives.ToggleButton { IsChecked = on, VerticalAlignment = VerticalAlignment.Center };
+            sw.SetResourceReference(FrameworkElement.StyleProperty, "SwitchToggle");
+            sw.Click += (s, e) => set(sw.IsChecked == true);
+            DockPanel.SetDock(sw, Dock.Right);
+            line.Children.Add(sw);
+            line.Children.Add(T(text, 13));
+            menu.Children.Add(line);
+        }
+
         /// <summary>The title of a panel, one line about it, and what goes at its right end.</summary>
         public static UIElement PanelTitle(string title, string subtitle, UIElement end)
         {
@@ -147,7 +160,7 @@ namespace User.TeamPace
             if (end != null) { DockPanel.SetDock(end, Dock.Right); line.Children.Add(end); }
             var text = new StackPanel();
             text.Children.Add(T(title, 18, Text, FontWeights.SemiBold));
-            text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            if (!string.IsNullOrEmpty(subtitle)) text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             line.Children.Add(text);
             return line;
         }

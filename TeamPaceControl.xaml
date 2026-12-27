@@ -184,100 +184,16 @@
             </StackPanel>
         </Grid>
 
-        <!-- ═══ Aide repliable · filtres · onglets du circuit · courbe ═════ -->
+        <!-- ═══ Aide repliable ═════════════════════════════════════════════ -->
         <StackPanel Grid.Row="4" Margin="0,0,0,8">
             <Border x:Name="HelpPanel" Visibility="Collapsed" Background="#142196F3" BorderBrush="#552196F3" BorderThickness="1"
                     CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
                 <TextBlock x:Name="TxtHelp" FontSize="12.5" Foreground="#E6FFFFFF" TextWrapping="Wrap" LineHeight="19"/>
             </Border>
-            <DockPanel>
-            <Button x:Name="BtnChart" DockPanel.Dock="Right" Style="{StaticResource SmallBtn}" Click="BtnChart_Click" VerticalAlignment="Center"
-                    ToolTip="Afficher ou masquer la courbe du meilleur tour de chaque séance" Visibility="Collapsed">Courbe</Button>
-            <StackPanel x:Name="AnalysisTabs" Orientation="Horizontal" Margin="0,0,0,2" Visibility="Collapsed">
-                <Button x:Name="BtnAtLaps" Style="{StaticResource TabBtn}" Click="AnalysisTab_Click" Tag="Laps"
-                        ToolTip="Les tours de chaque pilote">Tours</Button>
-                <Button x:Name="BtnAtRace" Style="{StaticResource TabBtn}" Click="AnalysisTab_Click" Tag="Race"
-                        ToolTip="La course de la voiture : face au plan, et face à toutes les autres voitures">Course</Button>
-            </StackPanel>
-            <StackPanel x:Name="CircuitTabs" Orientation="Horizontal" Margin="0,0,0,2">
-                <Button x:Name="BtnCtProgress"  Style="{StaticResource TabBtn}" Click="CircuitTab_Click" Tag="Progress"
-                        ToolTip="Meilleur tour de chaque pilote, session après session">Progression</Button>
-                <Button x:Name="BtnCtTelemetry" Style="{StaticResource TabBtn}" Click="CircuitTab_Click" Tag="Telemetry"
-                        ToolTip="Tours superposés : vitesse, freinage, accélérateur, trajectoires">Télémétrie</Button>
-                <Button x:Name="BtnCtWork"      Style="{StaticResource TabBtn}" Click="CircuitTab_Click" Tag="Work"
-                        ToolTip="Les virages où travailler en priorité">Plan de travail</Button>
-            </StackPanel>
-            </DockPanel>
-            <Border x:Name="ProgressChartPanel" Background="#0DFFFFFF" CornerRadius="8" Padding="10,8" Margin="0,4,0,0">
-                <StackPanel>
-                    <TextBlock Text="Meilleur tour par session" FontSize="13" FontWeight="SemiBold" Foreground="#E6FFFFFF" Margin="0,0,0,4"
-                               ToolTip="Clic sur un point : le sélectionner chez tous les pilotes · double-clic : analyser la session"/>
-                    <Canvas x:Name="ProgressCanvas" Height="190" ClipToBounds="False"/>
-                </StackPanel>
-            </Border>
         </StackPanel>
 
         <!-- ═══ Contenu ═══════════════════════════════════════════════════ -->
         <Grid Grid.Row="5" x:Name="ColumnsHost"/>
-
-        <!-- ═══ Légende du tableau des tours (dans l'aide) ═════════════════ -->
-        <Border Grid.Row="6" x:Name="AnalysisLegend" Background="#10FFFFFF" CornerRadius="0,0,6,6" Padding="12,7" Visibility="Collapsed">
-            <WrapPanel>
-                <WrapPanel.Resources>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="FontSize" Value="12"/>
-                        <Setter Property="Foreground" Value="#C8FFFFFF"/>
-                        <Setter Property="VerticalAlignment" Value="Center"/>
-                    </Style>
-                </WrapPanel.Resources>
-                <TextBlock Text="Repères" FontWeight="SemiBold" Foreground="White" Margin="0,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#BB1565B0" VerticalAlignment="Center">
-                    <TextBlock Text="PIT" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="stand" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#BB1565B0" VerticalAlignment="Center">
-                    <TextBlock Text="SORTIE" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="sortie garage / stand" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#BB2E7D32" VerticalAlignment="Center">
-                    <TextBlock Text="PNEU" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="gomme changée" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#BBC62828" VerticalAlignment="Center">
-                    <TextBlock Text="INV" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="invalidé (coupure / sortie)" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#CCEF6C00" VerticalAlignment="Center">
-                    <TextBlock Text="AVERT" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="avertissement" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#66777777" VerticalAlignment="Center">
-                    <TextBlock Text="LIM" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="limites sans suite" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#CC5D4037" VerticalAlignment="Center">
-                    <TextBlock Text="CHOC" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="contact" Margin="5,0,10,0"/>
-                <Border CornerRadius="2" Padding="4,1" Background="#CC8E24AA" VerticalAlignment="Center">
-                    <TextBlock Text="PÉN" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                </Border>
-                <TextBlock Text="pénalité" Margin="5,0,24,0"/>
-                <TextBlock Text="Couleurs" FontWeight="SemiBold" Foreground="White" Margin="0,0,10,0"/>
-                <TextBlock Text="1:36.779" Foreground="#FF4CAF50" FontWeight="SemiBold"/>
-                <TextBlock Text="meilleur tour" Margin="5,0,14,0"/>
-                <TextBlock Text="2:06.707" Foreground="#FFEF5350" FontWeight="SemiBold"/>
-                <TextBlock Text="pire tour" Margin="5,0,14,0"/>
-                <TextBlock Text="25.813" Foreground="#FFBA68C8" FontWeight="SemiBold"/>
-                <TextBlock Text="meilleur secteur (parmi les tours cochés)" Margin="5,0,24,0"/>
-                <StackPanel x:Name="TxtLegendTeam" Orientation="Horizontal">
-                    <TextBlock Text="Δ pilotes" FontWeight="SemiBold" Foreground="White" Margin="0,0,8,0"/>
-                    <TextBlock Text="écart au plus rapide sur le même tour,"/>
-                    <TextBlock Text=" ★" Foreground="#FF4CAF50" FontWeight="SemiBold"/>
-                    <TextBlock Text=" = le plus rapide"/>
-                </StackPanel>
-            </WrapPanel>
-        </Border>
 
         <DockPanel Grid.Row="7" Margin="0,6,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

@@ -34,12 +34,11 @@ namespace User.TeamPace
     public partial class TeamPaceControl : UserControl
     {
         private enum Screen { Career, History, Strategy, Circuit, Analysis, Overlay }
-        private enum CircuitTab { Progress, Telemetry, Work }
 
         private class NavState
         {
             public Screen Screen;
-            public CircuitTab Tab;
+            public CircuitView.Tab Tab;
             public string Circuit;
             public string ClassLabel;
             public Dictionary<string, LmuSessionRecord> Sessions;   // analysis: driver key → session
@@ -49,10 +48,7 @@ namespace User.TeamPace
             public string BadgeClass; // raw car class for the title badge
             public List<TelemetryView.Preset> Presets;   // telemetry: laps shown, kept up to date by the view
             public double ZoomFrom = double.NaN, ZoomTo = double.NaN;
-            public bool RaceTab;      // session analysis: the "Course" tab
         }
-
-        private ProgressionChart _progressChart;
 
         // Kept across control re-creations (SimHub rebuilds the settings page)
         private static readonly List<string> SelectedKeys = new List<string> { "" };
@@ -61,7 +57,6 @@ namespace User.TeamPace
         private readonly DispatcherTimer _loadTimer;
         private bool _lmuSettingsDirty;
         private bool _helpOpen;
-        private static bool _progressChartOn;   // the progression chart is folded until asked for
 
         private List<DriverView> _drivers = new List<DriverView>();
         private NavState _state;
@@ -70,8 +65,6 @@ namespace User.TeamPace
         private readonly HashSet<string> _activeClasses = new HashSet<string>();
 
         // Content currently shown
-        private readonly List<SessionListColumn> _listCols     = new List<SessionListColumn>();
-        private readonly List<AnalysisColumn>    _analysisCols = new List<AnalysisColumn>();
         private CareerFaceView _career;
         private bool _populatingDrivers;
 
@@ -291,6 +284,7 @@ namespace User.TeamPace
         private void SetHeader(string title, string subtitle, string carClass)
         {
             TxtPageTitle.Text    = title;
+            TxtPageTitle.ToolTip = null;
             TxtPageSubtitle.Text = subtitle ?? "";
             if (string.IsNullOrEmpty(carClass))
                 PageBadge.Visibility = Visibility.Collapsed;
@@ -340,21 +334,21 @@ namespace User.TeamPace
                 Sessions   = map,
                 Circuit    = session.TrackDisplayName,
                 ClassLabel = LmuCategoryStyle.GetShortName(session.CarClass),
-                Title      = session.TrackDisplayName,
-                Subtitle   = string.Format("{0} du {1}{2}", session.SessionTypeLong, when,
-                                           map.Count > 1 ? string.Format("  ·  session commune à {0} pilotes", map.Count) : ""),
+                Title      = Circuits.Name(session.TrackDisplayName),
+                Subtitle   = string.Format("{0} du {1}  ·  {2}{3}", session.SessionTypeLong, when, session.Mode.ToLowerInvariant(),
+                                           session.IsFullSim ? "" : "  ·  simulation réduite"),
                 Crumb      = string.Format("{0} {1}", session.SessionTypeLong,
                                            session.SessionDate != DateTime.MinValue ? session.SessionDate.ToString("dd/MM") : ""),
                 BadgeClass = session.CarClass,
             }, true);
         }
 
-        private void OpenCircuit(string circuit, string classLabel, string rawClass, CircuitTab tab, bool push)
+        private void OpenCircuit(string circuit, string classLabel, string rawClass, CircuitView.Tab tab, bool push)
         {
             Navigate(new NavState
             {
                 Screen = Screen.Circuit, Tab = tab, Circuit = circuit, ClassLabel = classLabel, BadgeClass = rawClass,
-                Crumb = ShortCircuit(circuit) + " · " + classLabel,
+                Crumb = Circuits.Name(circuit) + " · " + classLabel,
             }, push);
         }
 
@@ -367,11 +361,8 @@ namespace User.TeamPace
 
             ColumnsHost.Children.Clear();
             ColumnsHost.ColumnDefinitions.Clear();
-            _listCols.Clear();
-            _analysisCols.Clear();
             _career = null;
             HeaderActions.Children.Clear();
-            if (_progressChart != null) { _progressChart.Detach(); _progressChart = null; }
 
             BtnBack.Visibility = _back.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             // The tab the current path started from stays highlighted
@@ -381,12 +372,6 @@ namespace User.TeamPace
             SetTabActive(BtnTabStrategy, rootScreen == Screen.Strategy);
             SetTabActive(BtnTabOverlay,  rootScreen == Screen.Overlay);
 
-            CircuitTabs.Visibility        = _state.Screen == Screen.Circuit ? Visibility.Visible : Visibility.Collapsed;
-            AnalysisTabs.Visibility       = Visibility.Collapsed;
-            BtnChart.Visibility           = _state.Screen == Screen.Circuit && _state.Tab == CircuitTab.Progress ? Visibility.Visible : Visibility.Collapsed;
-            Ui.SetOn(BtnChart, _progressChartOn);
-            ProgressChartPanel.Visibility = _state.Screen == Screen.Circuit && _state.Tab == CircuitTab.Progress && _progressChartOn ? Visibility.Visible : Visibility.Collapsed;
-            TxtLegendTeam.Visibility      = _drivers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             TxtStatus.Text = "";
 
             switch (_state.Screen)
@@ -419,40 +404,13 @@ namespace User.TeamPace
             ColumnsHost.Children.Add(content);
         }
 
-        /// <summary>Adds an equal-width column with the driver's colour bar and name above the content.</summary>
-        private void AddColumn(DriverView d, UIElement content, string subtitle)
-        {
-            int index = ColumnsHost.ColumnDefinitions.Count;
-            if (index > 0)
-                ColumnsHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-            ColumnsHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 260 });
-
-            var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
-            header.Children.Add(new TextBlock { Text = d.DbPath == null ? d.Name + "  (moi)" : d.Name,
-                                                FontSize = 18, FontWeight = FontWeights.Bold, Foreground = d.Brush });
-            if (!string.IsNullOrEmpty(subtitle))
-                header.Children.Add(new TextBlock { Text = "   " + subtitle, FontSize = 13, Opacity = 0.6,
-                                                    VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) });
-
-            var dock = new DockPanel();
-            var bar = new Border { Height = 3, Background = d.Brush, CornerRadius = new CornerRadius(1.5) };
-            DockPanel.SetDock(bar, Dock.Top);
-            DockPanel.SetDock(header, Dock.Top);
-            dock.Children.Add(bar);
-            dock.Children.Add(header);
-            dock.Children.Add(content);
-
-            Grid.SetColumn(dock, ColumnsHost.ColumnDefinitions.Count - 1);
-            ColumnsHost.Children.Add(dock);
-        }
-
         // ─── Career ───────────────────────────────────────────────────────────
 
         private void RenderCareer()
         {
             SetHeader("Carrière", null, null);
             _career = new CareerFaceView(_drivers, _activeClasses);
-            _career.CircuitOpened += (circuit, label, raw) => OpenCircuit(circuit, label, raw, CircuitTab.Progress, true);
+            _career.CircuitOpened += (circuit, label, raw) => OpenCircuit(circuit, label, raw, CircuitView.Tab.Progress, true);
             Fill(_career);
         }
 
@@ -478,298 +436,45 @@ namespace User.TeamPace
 
         // ─── Circuit page ─────────────────────────────────────────────────────
 
-        private void BtnChart_Click(object sender, RoutedEventArgs e)
-        {
-            _progressChartOn = !_progressChartOn;
-            Render();
-        }
-
-        private void AnalysisTab_Click(object sender, RoutedEventArgs e)
-        {
-            bool race = (string)((Button)sender).Tag == "Race";
-            if (race == _state.RaceTab) return;
-            _state.RaceTab = race;
-            Render();
-        }
-
-        private void CircuitTab_Click(object sender, RoutedEventArgs e)
-        {
-            var tab = (CircuitTab)Enum.Parse(typeof(CircuitTab), (string)((Button)sender).Tag);
-            if (tab == _state.Tab) return;
-            _state.Tab = tab;
-            Render();
-        }
-
         private void RenderCircuit()
         {
             if (_state.BadgeClass == null)
                 foreach (var d in _drivers)
                     foreach (var s in d.Sessions)
                         if (s.TrackDisplayName == _state.Circuit && LmuCategoryStyle.GetShortName(s.CarClass) == _state.ClassLabel) { _state.BadgeClass = s.CarClass; break; }
-            SetHeader(_state.Circuit, null, _state.BadgeClass);
-            SetTabActive(BtnCtProgress,  _state.Tab == CircuitTab.Progress);
-            SetTabActive(BtnCtTelemetry, _state.Tab == CircuitTab.Telemetry);
-            SetTabActive(BtnCtWork,      _state.Tab == CircuitTab.Work);
-
-            switch (_state.Tab)
-            {
-                case CircuitTab.Progress:  RenderProgress(); break;
-                case CircuitTab.Telemetry: RenderTelemetry(); break;
-                case CircuitTab.Work:      RenderWork(); break;
-            }
-        }
-
-        private void RenderTelemetry()
-        {
+            SetHeader(Circuits.Name(_state.Circuit), null, _state.BadgeClass);
+            TxtPageTitle.ToolTip = _state.Circuit;
             if (_state.Presets == null)
             {
                 _state.Presets = new List<TelemetryView.Preset>();
                 foreach (var d in _drivers) _state.Presets.Add(new TelemetryView.Preset { DriverKey = d.Key });
             }
-            var view = new TelemetryView(_drivers, _state.Circuit, _state.Presets, _state.ZoomFrom, _state.ZoomTo);
-            _state.ZoomFrom = _state.ZoomTo = double.NaN;   // only on arrival
-            Fill(view);
-        }
-
-        private void RenderWork()
-        {
-            var view = new CoachingView(_drivers, _state.Circuit, _state.ClassLabel);
+            var state = _state;
+            var view = new CircuitView(_drivers, state.Circuit, state.ClassLabel, state.Tab, state.Presets, state.ZoomFrom, state.ZoomTo);
+            state.ZoomFrom = state.ZoomTo = double.NaN;   // only on arrival
+            view.TabChanged += tab => { state.Tab = tab; UpdateHelp(); };
+            view.SessionOpened += OpenAnalysis;
             view.TelemetryRequested += (presets, from, to) => Navigate(new NavState
             {
-                Screen = Screen.Circuit, Tab = CircuitTab.Telemetry, Circuit = _state.Circuit, ClassLabel = _state.ClassLabel,
-                BadgeClass = _state.BadgeClass, Presets = presets, ZoomFrom = from, ZoomTo = to, Crumb = "Télémétrie",
+                Screen = Screen.Circuit, Tab = CircuitView.Tab.Telemetry, Circuit = state.Circuit, ClassLabel = state.ClassLabel,
+                BadgeClass = state.BadgeClass, Presets = presets, ZoomFrom = from, ZoomTo = to, Crumb = "Télémétrie",
             }, true);
             Fill(view);
         }
 
-        private void AddListColumn(DriverView d, List<LmuSessionRow> rows, bool progressMode, string subtitle)
-        {
-            var col = new SessionListColumn(d);
-            col.Load(rows, progressMode);
-            col.SessionSelected += (drv, rec) =>
-            {
-                if (rec == null) return;
-                foreach (var c in _listCols) if (c != col) c.SelectMatching(rec);
-                if (_progressChart != null) _progressChart.Highlight(rec);
-            };
-            col.SessionOpened += OpenAnalysis;
-            _listCols.Add(col);
-            AddColumn(d, col, subtitle);
-        }
-
-        private List<Brush> CommonColorsFor(DriverView owner, LmuSessionRecord s)
-        {
-            var list = new List<Brush>();
-            foreach (var other in _drivers)
-                if (other != owner && other.FindMatch(s) != null) list.Add(other.Brush);
-            return list;
-        }
-
-        private void RenderProgress()
-        {
-            // Sessions of each driver on this circuit × class, oldest first
-            var perDriver = new List<List<LmuSessionRecord>>();
-            foreach (var d in _drivers)
-            {
-                var matching = new List<LmuSessionRecord>();
-                foreach (var s in d.Sessions)
-                {
-                    if (s.BestLapTime.Ticks <= 0) continue;
-                    if (!string.Equals(s.TrackDisplayName, _state.Circuit, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!string.Equals(LmuCategoryStyle.GetShortName(s.CarClass), _state.ClassLabel, StringComparison.OrdinalIgnoreCase)) continue;
-                    matching.Add(s);
-                }
-                matching.Sort((a, b) => a.SessionDate.CompareTo(b.SessionDate));
-                perDriver.Add(matching);
-            }
-
-            long teamBest = long.MaxValue;
-            foreach (var list in perDriver)
-                foreach (var s in list) if (s.BestLapTime.Ticks < teamBest) teamBest = s.BestLapTime.Ticks;
-
-            var series = new List<ProgressionChart.Series>();
-            for (int i = 0; i < _drivers.Count; i++)
-            {
-                var d = _drivers[i];
-                var matching = perDriver[i];
-                var common = new HashSet<LmuSessionRecord>();
-
-                long best = long.MaxValue;
-                foreach (var s in matching) if (s.BestLapTime.Ticks < best) best = s.BestLapTime.Ticks;
-
-                var rows = new List<LmuSessionRow>();
-                LmuSessionRecord prev = null;
-                foreach (var s in matching)
-                {
-                    string delta = "—", fg = "#DDFFFFFF";
-                    if (prev != null)
-                    {
-                        var diff = s.BestLapTime - prev.BestLapTime;
-                        if (Math.Abs(diff.TotalSeconds) < 0.001) delta = "=";
-                        else { delta = Fmt.Signed(diff); fg = diff.Ticks < 0 ? "#FF4CAF50" : "#FFEF5350"; }
-                    }
-                    var row = new LmuSessionRow
-                    {
-                        Record = s, IsPersonalBest = s.BestLapTime.Ticks == best,
-                        Delta = delta, DeltaFg = fg, CommonColors = CommonColorsFor(d, s),
-                    };
-                    if (row.IsCommon) common.Add(s);
-                    rows.Add(row);
-                    prev = s;
-                }
-                rows.Reverse();   // newest first, delta still against the previous outing
-
-                AddListColumn(d, rows, true, null);
-                _listCols[_listCols.Count - 1].SetSummary(BuildProgressSummary(matching, best, teamBest));
-                series.Add(new ProgressionChart.Series { Driver = d, Sessions = matching, IsCommon = common.Contains });
-            }
-
-            _progressChart = new ProgressionChart();
-            _progressChart.PointSelected += (drv, rec) =>
-            {
-                foreach (var c in _listCols)
-                {
-                    if (c.Driver == drv) c.SelectSession(rec);
-                    else c.SelectMatching(rec);
-                }
-                _progressChart.Highlight(rec);
-            };
-            _progressChart.PointOpened += OpenAnalysis;
-            _progressChart.Attach(ProgressCanvas, series);
-        }
-
-        private List<SessionListColumn.SummaryItem> BuildProgressSummary(List<LmuSessionRecord> sessions, long best, long teamBest)
-        {
-            var items = new List<SessionListColumn.SummaryItem>();
-            if (sessions.Count == 0)
-            {
-                items.Add(new SessionListColumn.SummaryItem { Label = "SESSIONS", Value = "0", Detail = "jamais roulé ici", Color = "#F2FFFFFF" });
-                return items;
-            }
-            var driving = TimeSpan.Zero; int laps = 0;
-            foreach (var s in sessions) { driving = driving + CareerColumn.SessionDuration(s); laps += s.TotalLaps; }
-            items.Add(new SessionListColumn.SummaryItem
-            {
-                Label = "RECORD", Value = (_drivers.Count > 1 && best == teamBest ? "★ " : "") + Fmt.Lap(TimeSpan.FromTicks(best)), Color = "#FF66BB6A", Detail = "",
-            });
-            items.Add(new SessionListColumn.SummaryItem { Label = "ROULAGE", Value = Fmt.TotalTime(driving), Color = "#FF80DEEA", Detail = "" });
-            items.Add(new SessionListColumn.SummaryItem { Label = "SESSIONS", Value = sessions.Count.ToString(), Color = "#F2FFFFFF", Detail = "" });
-            items.Add(new SessionListColumn.SummaryItem { Label = "TOURS", Value = laps.ToString(), Color = "#F2FFFFFF", Detail = "" });
-            return items;
-        }
-
-        private static string ShortCircuit(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return "Circuit";
-            int dash = name.IndexOf(" – ", StringComparison.Ordinal);
-            var s = dash > 0 ? name.Substring(0, dash) : name;
-            return s.Length > 28 ? s.Substring(0, 27) + "…" : s;
-        }
-
-        // ─── Analysis ─────────────────────────────────────────────────────────
+        // ─── Session ──────────────────────────────────────────────────────────
 
         private void RenderAnalysis()
         {
             SetHeader(_state.Title, _state.Subtitle, _state.BadgeClass);
-            LmuSessionRecord any = null;
-            foreach (var x in _state.Sessions.Values) { any = x; break; }
-            bool isRace = any != null && any.IsRace;
-            AnalysisTabs.Visibility = isRace ? Visibility.Visible : Visibility.Collapsed;
-            if (!isRace) _state.RaceTab = false;
-            SetTabActive(BtnAtLaps, !_state.RaceTab);
-            SetTabActive(BtnAtRace, _state.RaceTab);
-
-            if (_state.RaceTab)
-            {
-                // The race as the car lived it: against the team's plan, then every car
-                var plan = RaceReviewView.PlanFor(_state.Circuit, _state.ClassLabel);
-                var review = new RaceReviewView(_drivers, any, plan);
-                Fill(new ScrollViewer { Content = review, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 6, 0) });
-                return;
-            }
-
-            var tele = Ui.Button("Télémétrie →", "Les tours de la séance superposés : vitesse, freinage, accélérateur, trajectoires");
+            TxtPageTitle.ToolTip = _state.Circuit;
+            var tele = Ui.Button("Télémétrie →", "Les meilleurs tours de la session superposés");
             tele.Click += (s, e) => OpenTelemetryFromAnalysis(null, 0);
             HeaderActions.Children.Add(tele);
-
-            foreach (var d in _drivers)
-            {
-                LmuSessionRecord s;
-                if (_state.Sessions.TryGetValue(d.Key, out s))
-                {
-                    var col = new AnalysisColumn(d, s);
-                    col.StatsChanged += c => UpdateAverageReferences();
-                    col.LapOpened    += (c, lapNum) => OpenTelemetryFromAnalysis(c.Driver.Key, lapNum);
-                    _analysisCols.Add(col);
-                    // The column scrolls as a whole, so the lap table stays reachable under tall blocks
-                    var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = col };
-                    AddColumn(d, scroll, null);
-                }
-                else
-                {
-                    AddColumn(d, new TextBlock
-                    {
-                        Text = "Ce pilote n'a pas participé à cette session.",
-                        Opacity = 0.5, FontStyle = FontStyles.Italic, FontSize = 13, Margin = new Thickness(0, 30, 0, 0),
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                    }, null);
-                }
-            }
-
-            bool fuel = false, ve = false, tyres = false, pits = false, heart = false;
-            foreach (var c in _analysisCols)
-            {
-                fuel |= c.HasFuel; ve |= c.HasVe; tyres |= c.HasTyres; pits |= c.HasPits; heart |= c.HasHeart;
-            }
-            foreach (var c in _analysisCols) c.SetOptionalBlocks(fuel, ve, tyres, pits, heart);
-            int maxStops = 0;
-            foreach (var c in _analysisCols) maxStops = Math.Max(maxStops, c.PitCount);
-            foreach (var c in _analysisCols) c.SetPitBlockStops(maxStops);
-
-            if (_analysisCols.Count > 1)
-            {
-                var bestByLap = new Dictionary<int, long>();
-                foreach (var c in _analysisCols)
-                    foreach (var r in c.Rows)
-                    {
-                        if (!r.IsValid || r.Lap.LapTimeTicks <= 0) continue;
-                        long b;
-                        if (!bestByLap.TryGetValue(r.LapNum, out b) || r.Lap.LapTimeTicks < b) bestByLap[r.LapNum] = r.Lap.LapTimeTicks;
-                    }
-                foreach (var c in _analysisCols) c.SetTeamDeltas(bestByLap);
-            }
-            else foreach (var c in _analysisCols) c.SetTeamDeltas(null);
-
-            UpdateAverageReferences();
-        }
-
-        /// <summary>Every car of the race, from whichever displayed driver's database has it.</summary>
-        private RaceField FieldOf(Dictionary<string, LmuSessionRecord> sessions)
-        {
-            foreach (var d in _drivers)
-            {
-                LmuSessionRecord s;
-                if (!sessions.TryGetValue(d.Key, out s) || !s.IsRace) continue;
-                var f = LmuSessionStore.GetField(s.FileId, d.DbPath);
-                if (f != null && f.Cars.Count > 1) return f;
-            }
-            // Shared by a crew member in the team folder
-            foreach (var s in sessions.Values)
-            {
-                var f = TeamRaceStore.FieldFor(s);
-                if (f != null && f.Cars.Count > 1) return f;
-            }
-            return null;
-        }
-
-        private void UpdateAverageReferences()
-        {
-            AnalysisColumn best = null;
-            if (_analysisCols.Count > 1)
-                foreach (var c in _analysisCols)
-                    if (c.AverageTicks > 0 && (best == null || c.AverageTicks < best.AverageTicks)) best = c;
-            foreach (var c in _analysisCols)
-                c.SetAverageReference(best != null ? best.AverageTicks : 0, best != null ? best.Driver.Name : null);
+            var view = new SessionView(_drivers, _state.Sessions, _state.Circuit, _state.ClassLabel);
+            view.LapOpened += (d, lap) => OpenTelemetryFromAnalysis(d.Key, lap);
+            view.PageChanged += UpdateHelp;
+            Fill(view);
         }
 
         /// <summary>From a session: each driver's best lap of that session, or the given lap for one driver.</summary>
@@ -786,7 +491,7 @@ namespace User.TeamPace
             }
             Navigate(new NavState
             {
-                Screen = Screen.Circuit, Tab = CircuitTab.Telemetry, Circuit = _state.Circuit, ClassLabel = _state.ClassLabel,
+                Screen = Screen.Circuit, Tab = CircuitView.Tab.Telemetry, Circuit = _state.Circuit, ClassLabel = _state.ClassLabel,
                 BadgeClass = _state.BadgeClass, Presets = presets, Crumb = "Télémétrie",
             }, true);
         }
@@ -808,7 +513,6 @@ namespace User.TeamPace
         {
             Ui.SetOn(BtnHelp, _helpOpen);
             HelpPanel.Visibility = _helpOpen ? Visibility.Visible : Visibility.Collapsed;
-            AnalysisLegend.Visibility = _helpOpen && _state.Screen == Screen.Analysis && !_state.RaceTab ? Visibility.Visible : Visibility.Collapsed;
             TxtHelp.Text = HelpText();
         }
 
@@ -829,17 +533,17 @@ namespace User.TeamPace
                     return "À gauche, choisissez quoi régler : le bandeau, le pitwall, le cœur ou les boutons du volant. À droite, l'interrupteur, l'aperçu et les réglages ; les « ? » donnent le détail au survol.\n" +
                            "Pour le bandeau, choisissez une page au-dessus de l'aperçu : ses réglages s'affichent dessous. Le jeu doit être en fenêtré ou en plein écran fenêtré.";
                 case Screen.Analysis:
-                    if (_state.RaceTab)
+                    if (SessionView.CurrentPage == "race")
                         return "Prévu / réel : le plan de l'équipe pour ce circuit face à la course ; un arrêt réel est aussi large que le temps qu'il a coûté. Les arrêts des autres voitures sont repérés au temps perdu (40 s ou plus) : LMU n'écrit ni leur énergie ni leurs pneus.\n" +
                                "Toutes les voitures : clic sur une ligne pour en faire la référence de « Où le temps est parti » ; les cases choisissent les voitures de la courbe d'écarts (plus bas = plus loin du premier) ; survol ou clic sur un nom à droite : sa courbe en évidence.";
-                    return "Cochez ou décochez des tours : les statistiques se recalculent. « Rythme » coche les tours représentatifs. ▾ replie les statistiques ou le tableau.\n" +
-                           "Double-clic sur un tour : sa télémétrie. Au survol du théorique, des invalides et des arrêts : le détail. Repères et couleurs ci-dessous.";
+                    return "Résumé : les chiffres de chaque pilote ; le meilleur en vert (★), l'écart des autres en rouge. Tour par tour : son meilleur tour en vert, ses meilleurs secteurs en violet" + (_drivers.Count > 1 ? ", et en course l'écart au plus rapide sur le même tour" : "") + ".\n" +
+                           "Les tours cochés comptent dans les moyennes ; décochez-en pour les écarter. Double-clic sur un tour : sa télémétrie. Au survol d'un repère (Stand, Invalidé…) : le détail.";
                 default:
-                    if (_state.Tab == CircuitTab.Progress)
-                        return "Les séances de chaque pilote sur ce circuit, la plus récente en haut ; Δ : écart avec sa séance précédente. Clic : la séance ressort chez tous ; double-clic : son analyse.\n" +
-                               "« Courbe » affiche le meilleur tour de chaque séance (plus bas = plus rapide, ★ = record, anneau doré = séance commune).";
-                    if (_state.Tab == CircuitTab.Telemetry)
-                        return "Jusqu'à 4 tours superposés ; le premier sert de référence pour l'écart (une courbe qui monte = du temps perdu). Les valeurs sous la souris s'affichent au-dessus des courbes.\n" +
+                    if (_state.Tab == CircuitView.Tab.Progress)
+                        return "Une ligne par session, la plus récente en haut : le record de chaque pilote en vert (★), et à quelle distance de son record il était les autres fois. Clic : la session ressort sur la courbe ; double-clic : son analyse.\n" +
+                               "Courbe : plus bas = plus rapide, ★ = record, anneau doré = session commune.";
+                    if (_state.Tab == CircuitView.Tab.Telemetry)
+                        return "Jusqu'à 4 tours superposés ; un clic sur un nom ouvre le choix du pilote, de la session et du tour. Le premier sert de référence pour l'écart (une courbe qui monte = du temps perdu). Les valeurs sous la souris s'affichent au-dessus des courbes.\n" +
                                "Courbes : molette pour zoomer, glisser pour se déplacer, double-clic pour revoir le tour. Carte : clic sur un virage pour zoomer, ⤢ pour l'agrandir. Anneau rouge : début de freinage, anneau vert : remise des gaz.";
                     return "Le tour idéal met bout à bout le meilleur passage de l'équipe dans chaque virage ; il est le même pour tous. Le passage habituel du pilote choisi (40 tours récents et 10 plus rapides) y est comparé virage par virage.\n" +
                            "Chaque virage est découpé en freinage, corde et sortie : la phase qui coûte le plus est expliquée par les mesures qui diffèrent. Un virage irrégulier devient une priorité de régularité.";
@@ -1008,7 +712,7 @@ namespace User.TeamPace
                 if (s != null) { OpenAnalysis(d, s); return; }
             }
             if (!string.IsNullOrEmpty(n.Circuit))
-                OpenCircuit(n.Circuit, n.ClassLabel, null, CircuitTab.Progress, true);
+                OpenCircuit(n.Circuit, n.ClassLabel, null, CircuitView.Tab.Progress, true);
         }
 
         /// <summary>Pops the news up at the top right: three at most, the last one sums up the rest.</summary>

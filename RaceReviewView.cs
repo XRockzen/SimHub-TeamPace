@@ -50,7 +50,7 @@ namespace User.TeamPace
                 try
                 {
                     var laps = LmuSessionStore.GetLapsForSession(mine.FileId, d.DbPath);
-                    AnalysisColumn.MergeLiveData(mine, laps, d.DbPath);
+                    SessionLaps.MergeLiveData(mine, laps, d.DbPath);
                     foreach (var l in laps) if (l.LivePit != null && !l.LivePit.FromGarage && !pits.ContainsKey(l.LapNum)) pits[l.LapNum] = l.LivePit;
                 }
                 catch { }

@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace User.TeamPace
 {
     /// <summary>
-    /// The table of the career and of the history: a few common columns, then the same columns for
+    /// The table of the career, the history, a circuit and a session: a few common columns, then the same columns for
     /// every displayed driver. When the room is short (three or four drivers, narrow window) the
     /// secondary columns go away one after the other, for every driver at once.
     /// </summary>
@@ -26,6 +27,8 @@ namespace User.TeamPace
 
         private readonly List<DriverView> _drivers;
         private readonly Col[] _lead, _block;
+        private readonly bool _relay;   // one block for everybody: the drivers of one car, one after the other
+        private int Blocks { get { return _relay ? 1 : _drivers.Count; } }
         private readonly List<Grid> _grids = new List<Grid>();
         private readonly List<TextBlock> _notes = new List<TextBlock>();
         private readonly StackPanel _rows = new StackPanel();
@@ -35,9 +38,9 @@ namespace User.TeamPace
         private double _fitted;  // the width the columns were computed for
         private readonly Dictionary<Col, double> _widths = new Dictionary<Col, double>();
 
-        public DriverTable(List<DriverView> drivers, Col[] lead, Col[] block)
+        public DriverTable(List<DriverView> drivers, Col[] lead, Col[] block, bool relay = false)
         {
-            _drivers = drivers; _lead = lead; _block = block;
+            _drivers = drivers; _lead = lead; _block = block; _relay = relay;
             foreach (var c in lead) _widths[c] = c.Width;
             foreach (var c in block) _widths[c] = c.Width;
             var head = BuildHeader();
@@ -59,6 +62,7 @@ namespace User.TeamPace
         public void Clear()
         {
             _rows.Children.Clear();
+            _selected = null;
             _grids.RemoveRange(HeaderGrids, _grids.Count - HeaderGrids);
             _scroll.ScrollToTop();
         }
@@ -79,13 +83,40 @@ namespace User.TeamPace
         {
             var g = NewGrid();
             g.MinHeight = 31;
-            for (int i = 0; i < _drivers.Count; i++)
+            for (int i = 0; i < Blocks; i++)
             {
                 var line = new Border { BorderBrush = Ui.Line, BorderThickness = new Thickness(1, 0, 0, 0), IsHitTestVisible = false };
                 Grid.SetColumn(line, DriverCol(i));
                 g.Children.Add(line);
             }
             return g;
+        }
+
+        private Border _selected;
+
+        /// <summary>Adds a row: hover, one click selects it, a double click opens it.</summary>
+        public Border AddRow(Grid g, bool tinted, Action<MouseButtonEventArgs> selected, Action<MouseButtonEventArgs> opened)
+        {
+            var normal = tinted ? Ui.Frozen(Color.FromArgb(14, 255, 200, 87)) : Brushes.Transparent;
+            var row = new Border { Child = g, Background = normal, Tag = normal, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand };
+            row.MouseEnter += (s, e) => { if (_selected != row && !tinted) row.Background = Ui.Hover; };
+            row.MouseLeave += (s, e) => { if (_selected != row) row.Background = normal; };
+            row.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;
+                if (e.ClickCount == 2) { opened(e); return; }
+                Select(row);
+                if (selected != null) selected(e);
+            };
+            _rows.Children.Add(row);
+            return row;
+        }
+
+        public void Select(Border row)
+        {
+            if (_selected != null) _selected.Background = (Brush)_selected.Tag;
+            _selected = row;
+            if (row != null) row.Background = Ui.Selected;
         }
 
         public static void Place(Grid g, FrameworkElement e, int col)
@@ -95,18 +126,15 @@ namespace User.TeamPace
             g.Children.Add(e);
         }
 
-        /// <summary>
-        /// A circuit's name. LMU repeats the place in the layout ("Bahrain International Circuit – Bahrain
-        /// Outer Circuit"): only what tells the layout apart is kept ("Outer"), and it is never cut.
-        /// </summary>
+        /// <summary>A circuit: its flag, its usual name, its layout; LMU's full name on hover.</summary>
         public static FrameworkElement Circuit(string full, out TextBlock name)
         {
-            full = full ?? "";
-            int dash = full.IndexOf(" – ", StringComparison.Ordinal);
-            var place = dash > 0 ? full.Substring(0, dash) : full;
-            var layout = dash > 0 ? Layout(place, full.Substring(dash + 3)) : "";
-            name = Ui.T(place, 13);
+            name = Ui.T(Circuits.Short(full), 13);
             var line = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, ToolTip = full };
+            var flag = Circuits.FlagImage(full);
+            SetDock(flag, Dock.Left);
+            line.Children.Add(flag);
+            var layout = Circuits.Layout(full);
             if (layout.Length > 0)
             {
                 var t = Ui.T("  ·  " + layout, 13, Ui.Muted);
@@ -115,15 +143,6 @@ namespace User.TeamPace
             }
             line.Children.Add(name);
             return line;
-        }
-
-        private static string Layout(string place, string layout)
-        {
-            var known = new HashSet<string>(place.Split(' '), StringComparer.OrdinalIgnoreCase);
-            known.Add("Circuit"); known.Add("-"); known.Add("–");
-            var kept = new List<string>();
-            foreach (var w in layout.Split(' ')) if (!known.Contains(w)) kept.Add(w);
-            return kept.Count > 0 ? string.Join(" ", kept) : string.Equals(place, layout, StringComparison.OrdinalIgnoreCase) ? "" : layout;
         }
 
         /// <summary>A driver's time: the fastest in green with a star, the others with their gap.</summary>
@@ -143,7 +162,7 @@ namespace User.TeamPace
         {
             var g = new Grid();
             foreach (var c in _lead) g.ColumnDefinitions.Add(new ColumnDefinition());
-            foreach (var d in _drivers) foreach (var c in _block) g.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < Blocks; i++) foreach (var c in _block) g.ColumnDefinitions.Add(new ColumnDefinition());
             Apply(g);
             _grids.Add(g);
             return g;
@@ -162,7 +181,7 @@ namespace User.TeamPace
         {
             double w = 0;
             foreach (var c in _lead) if (!Hidden(c, dropped)) w += c.Width;
-            foreach (var c in _block) if (!Hidden(c, dropped)) w += c.Width * _drivers.Count;
+            foreach (var c in _block) if (!Hidden(c, dropped)) w += c.Width * Blocks;
             return w;
         }
 
@@ -178,8 +197,8 @@ namespace User.TeamPace
 
             // The room left is shared out; when even the main columns lack some, the first shared one gives it
             double left = width - Needed(dropped), stars = 0;
-            foreach (var c in _lead) stars += c.Star;
-            foreach (var c in _block) stars += c.Star * _drivers.Count;
+            foreach (var c in _lead) if (!Hidden(c, dropped)) stars += c.Star;
+            foreach (var c in _block) if (!Hidden(c, dropped)) stars += c.Star * Blocks;
             bool given = false;
             foreach (var c in new List<Col>(_widths.Keys))
             {
@@ -195,6 +214,7 @@ namespace User.TeamPace
         private FrameworkElement BuildHeader()
         {
             var names = NewGrid(); var titles = NewGrid();
+            var all = new StackPanel { Orientation = Orientation.Horizontal };
             for (int i = 0; i < _drivers.Count; i++)
             {
                 var d = _drivers[i];
@@ -207,9 +227,11 @@ namespace User.TeamPace
                 _notes.Add(note);
                 line.Children.Add(note);
                 var band = new Border { Child = line, BorderBrush = d.Brush, BorderThickness = new Thickness(0, 0, 0, 2), Padding = new Thickness(0, 7, 0, 5), Margin = new Thickness(12, 0, 8, 0) };
+                if (_relay) { band.Margin = new Thickness(12, 0, 16, 0); all.Children.Add(band); continue; }
                 Grid.SetColumn(band, DriverCol(i)); Grid.SetColumnSpan(band, _block.Length);
                 names.Children.Add(band);
             }
+            if (_relay) { Grid.SetColumnSpan(all, titles.ColumnDefinitions.Count); names.Children.Add(all); }
             for (int i = 0; i < titles.ColumnDefinitions.Count; i++) Place(titles, Ui.T(ColAt(i).Title, 12, Ui.Faint), i);
             titles.MinHeight = 26;
             var both = new StackPanel();

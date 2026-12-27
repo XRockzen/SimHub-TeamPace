@@ -132,8 +132,12 @@ Quatre onglets en haut : **Carrière** (point de départ), **Historique** (toute
 
 - un double-clic sur un circuit de la Carrière ouvre sa **page circuit** : *Progression*,
   *Télémétrie* et *Plan de travail* ;
-- un double-clic sur une session ouvre son **analyse**, côte à côte si elle est commune, avec deux
-  onglets pour une course : *Tours* et *Course*.
+- un double-clic sur une session ouvre son **analyse** : *Résumé*, *Tour par tour* et, pour une
+  course, *Course*.
+
+Chaque écran a le même plan : un menu à gauche, une seule page à droite. Les circuits portent leur
+nom usuel et leur drapeau (*Le Mans*, *Spa*, *Bahreïn · Outer*) ; le nom complet de LMU se lit au
+survol.
 
 Pour remonter : le bouton **←**, le **fil d'Ariane** au-dessus du titre (chaque niveau est
 cliquable), le bouton « précédent » de la souris ou **Alt + ←**. Les écrans n'ont pas de texte
@@ -179,12 +183,13 @@ une échelle commune qui s'adapte à elle.
 
 ![Progression sur un circuit](docs/images/03-progression.png)
 
-Pour chaque pilote : son **record**, son **roulage**, ses **sessions** et ses **tours** sur ce
-circuit, puis ses séances, la plus récente en haut, avec l'écart à la séance précédente. Un clic
-fait ressortir la séance chez tous les pilotes ; un double-clic l'analyse.
+En haut, la **courbe** du meilleur tour de chaque session : une couleur par pilote, **plus c'est bas,
+plus c'est rapide** (★ = record, anneau doré = session commune).
 
-Le bouton **Courbe** (à droite des onglets) affiche le meilleur tour de chaque séance : une couleur
-par pilote, **plus c'est bas, plus c'est rapide** (★ = record, anneau doré = séance commune).
+Dessous, **une ligne par session**, la plus récente en haut. Le record de chaque pilote est en vert
+(★) ; à côté des autres chronos, l'écart à son propre record. En tête de colonne, ses tours et son
+temps de roulage sur ce circuit. Un clic fait ressortir la session sur la courbe ; un double-clic
+ouvre son analyse.
 
 ### Historique
 
@@ -199,43 +204,34 @@ ligne* seul dans la voiture, *équipage*, *hors ligne*) et catégorie, puis troi
 sessions communes, simulation complète, et sessions vides (sans aucun tour chronométré, masquées
 d'office). **Effacer les filtres** remet tout.
 
-### Analyse d'une session : tours
+### Analyse d'une session : résumé et tour par tour
 
-![Analyse d'une course commune](docs/images/07-analyse-cote-a-cote.png)
+![Résumé d'une course commune](docs/images/07-analyse-cote-a-cote.png)
 
-Chaque colonne se lit de haut en bas :
+**Résumé** : un tableau, une colonne par pilote qui a participé. Arrivée et départ, meilleur tour et
+tour théorique, rythme moyen, régularité, énergie virtuelle et essence par tour, usure de chaque pneu,
+cardio, arrêts, tours et incidents. Le meilleur est en vert (★), l'écart des autres en rouge. Une
+ligne sans donnée n'apparaît pas ; le détail est au survol.
 
-- l'**en-tête** : catégorie, voiture et équipe sur une ligne (l'équipage au survol), la date ; puis
-  les chiffres clés : arrivée, départ, meilleur tour, théorique, tours, arrêts, incidents, tours
-  invalides. Au survol du **théorique** : les trois meilleurs secteurs et leur tour ; au survol des
-  **invalides** : limites de piste, contacts et pénalités ;
-- les **statistiques** des tours cochés : *Rythme* (moyenne et écart à la meilleure moyenne de
-  l'équipe), *Régularité*, *Consommation* (l'énergie virtuelle par tour en grand, une jauge d'un
-  plein découpée en tours, l'essence par tour à côté), *Usure* (la voiture vue de dessus, chaque pneu coloré du vert au
-  corail selon son usure par tour) et *Arrêts* (une frise des tours avec un repère par arrêt ; au survol : temps perdu, voie,
-  arrêt, carburant, pneus) ;
-- le **tableau tour par tour** : **Δ pilotes** donne l'écart au plus rapide de l'équipe sur chaque
-  tour (★ = le plus rapide). **Rythme** coche les tours représentatifs ; cochez ou décochez des tours
-  et les statistiques se recalculent. Un double-clic sur un tour ouvre sa télémétrie.
+![Tour par tour](docs/images/25-tour-par-tour.png)
 
-**▾ Statistiques** et **▾ Tour par tour** se replient d'un clic, chez tous les pilotes à la fois :
-le tableau montre tous les tours et la page défile. Le bouton **Télémétrie →** superpose les tours
-de la séance.
+**Tour par tour** : une ligne par tour. En vert, le meilleur tour de chaque pilote ; en violet, ses
+meilleurs secteurs ; en course, l'écart au plus rapide sur ce même tour. Les **tours cochés**
+comptent dans les moyennes : *Rythme* coche les tours représentatifs, *Tous* et *Aucun* font le reste.
+Un double-clic sur un tour ouvre sa télémétrie ; **Télémétrie →** superpose ceux de la session.
 
-Le bouton **?** affiche la légende (capture ci-dessus). Les couleurs : vert = meilleur tour,
-rouge = pire tour, violet = meilleur secteur. La colonne **Info** reprend les décisions de la
-direction de course enregistrées par LMU, tour par tour (détail au survol) :
+Quand la place manque, l'usure, le cardio, l'essence, l'énergie puis les secteurs se masquent, dans
+cet ordre. Une étiquette signale les tours particuliers (« +1 » quand il y a autre chose ; le détail,
+donné par la direction de course de LMU, est au survol) :
 
 | Repère | Signification |
 |---|---|
-| **PIT** | tour où vous êtes entré dans la voie des stands |
-| **SORTIE** | tour de sortie du garage ou des stands |
-| **PNEU** | changement de gomme |
-| **INV** | tour **invalidé** par une coupure ou une sortie de piste |
-| **AVERT** | avertissement pour limites de piste |
-| **LIM** | dépassement des limites de piste, sans conséquence |
-| **CHOC** | contact (mur, autre voiture) |
-| **PÉN** | pénalité reçue pendant ce tour |
+| **Stand** | tour où vous êtes entré dans la voie des stands |
+| **Sortie** | tour de sortie du garage ou des stands |
+| **Pneus** | changement de gomme |
+| **Invalidé** | tour invalidé par une coupure ou une sortie de piste |
+| **Contact** | contact (mur, autre voiture) |
+| **Pénalité** | pénalité reçue pendant ce tour |
 
 Les tours de stand et de sortie ne sont **pas** comptés comme invalides. LMU ne donne pas de chrono
 pour les tours sans temps officiel : TeamPace le reconstitue à partir du départ du tour suivant et
@@ -245,19 +241,21 @@ l'affiche **entre parenthèses**, sans jamais le compter dans les statistiques. 
 **Voiture partagée (endurance avec relais)** : LMU n'écrit qu'un résultat par voiture, au nom du
 pilote à l'arrivée, et un nouveau fichier à chaque fois qu'on rejoint la course (après un relais
 ou une déconnexion). TeamPace rassemble ces fichiers, garde la course une seule fois et donne à
-chacun **ses propres tours** (meilleur tour, rythme, arrêts), avec le résultat de la voiture. La
-carte de session donne l'équipage au survol (par exemple *Amaury Marin 75 · Pascal Marin 51 tours*).
+chacun **ses propres tours** (meilleur tour, rythme, arrêts), avec le résultat de la voiture. Dans
+**Tour par tour**, tous les tours de la voiture se suivent dans une seule liste, avec qui conduisait.
+
+![Une course en relais](docs/images/26-relais.png)
 
 Chaque session en équipage (essais, qualif ou course : chaque tour avec son pilote, le résultat, et
 pour une course toutes les voitures) est aussi écrite dans le dossier d'équipe, sous-dossier
 `races` : chaque membre de l'équipage la retrouve avec ses propres tours, même si son TeamPace ne
 l'a pas importée. Quand un pilote a rejoint la session plus tard que l'autre, c'est la version de
 celui qui l'a vue depuis le plus tôt qui compte. Dans l'**Historique**, ces sessions portent le
-repère **ÉQUIPAGE**, et le filtre **Mode** les isole.
+repère **Équipage**, et le filtre **Mode** les isole.
 
 ### Analyse d'une session : course
 
-L'onglet **Course** d'une course se lit en trois pages, les mêmes que dans
+La page **Course** se lit en trois parties, les mêmes que dans
 [Stratégie › Analyse de course](#analyse-de-course) :
 
 - **Bilan** : la course face au plan de l'équipe pour ce circuit, quand il y en a un : chiffres
@@ -284,17 +282,17 @@ pilote). Une pénalité de type stop and go compte comme un arrêt.
 
 LMU enregistre toute la télémétrie de chacun de vos relais (dossier `UserData\Telemetry`).
 TeamPace en extrait chaque tour, le partage avec l'équipe par le dossier Google Drive et le
-superpose à ceux des autres pilotes. Elle s'ouvre depuis l'onglet **Télémétrie** de la page circuit,
+superpose à ceux des autres pilotes. Elle s'ouvre depuis le menu **Télémétrie** de la page circuit,
 le bouton **Télémétrie →** d'une analyse, ou un **double-clic sur un tour**.
 
-1. **Un tour par ligne**, jusqu'à 4 : pilote, séance (ou *Toutes les séances* pour choisir parmi
-   les meilleurs tours du circuit) et tour. Le premier tour sert de **référence**.
-2. **Courbes** : cochez celles à afficher. L'**écart** montre, mètre par mètre, le temps gagné ou
-   perdu sur la référence : une courbe qui monte, c'est du temps perdu. Molette pour zoomer,
-   glisser pour se déplacer, double-clic pour revoir le tour entier.
-3. **Sous le curseur**, juste au-dessus des courbes, une ligne par tour : écart, vitesse, rapport,
-   accélérateur, frein, volant, régime et placement, en gros chiffres pendant qu'on balaie la
-   courbe. Les **noms des virages** s'affichent au-dessus des courbes.
+1. **Un tour par ligne**, jusqu'à 4 : un clic sur le nom ouvre le choix du pilote, de la session (ou
+   *Toutes les sessions* pour choisir parmi les meilleurs tours du circuit) et du tour. Le premier
+   sert de **référence**. Sur la même ligne, les valeurs **sous le curseur** : écart, vitesse, rapport,
+   accélérateur, frein, volant, régime et placement.
+2. **Courbes**, dans le menu de gauche : affichez celles que vous voulez. L'**écart** montre, mètre
+   par mètre, le temps gagné ou perdu sur la référence : une courbe qui monte, c'est du temps perdu.
+3. Molette pour zoomer, glisser pour se déplacer, double-clic pour revoir le tour entier. Les **noms
+   des virages** s'affichent au-dessus des courbes.
 4. **La carte** suit le zoom des courbes : piste avec ses bords, ligne de chaque tour, **début de
    freinage** (anneau rouge) et **remise des gaz** (anneau vert) de chaque pilote. Un clic sur un
    virage zoome dessus ; **⤢ Agrandir** la passe en grand.
@@ -319,16 +317,17 @@ choisi (son temps médian dans chaque virage) y est comparé, et il en sort **le
 travailler**, classés par temps à gagner. Chaque virage est découpé en trois phases (freinage, corde, sortie) ; la phase qui coûte le
 plus est expliquée par la mesure qui diffère le plus : point de freinage, vitesse à la corde, remise
 des gaz, vitesse de sortie, trajectoire, force G latérale, déclenchements de l'ABS et de
-l'antipatinage. Les étiquettes rouges montrent ce qui coûte ; **détail** affiche les autres mesures.
+l'antipatinage. Les étiquettes rouges montrent ce qui coûte ; **Mesures** affiche toutes les mesures du virage.
 
-- **Plan de travail de** : le pilote dont on voit les priorités. Chacun a les siennes, face au même
+- **Pilote**, dans le menu : celui dont on voit les priorités. Chacun a les siennes, face au même
   tour idéal ; chaque priorité dit à qui appartient le meilleur passage du virage.
-- En haut : le tour idéal de l'équipe, le record de l'équipe (et qui le détient), le record du pilote
-  et son écart au tour idéal, et le temps à gagner sur les trois priorités.
+- En haut : le tour idéal de l'équipe, le record de l'équipe, celui du pilote, et le temps à
+  gagner sur les trois priorités.
+- **Tous les virages** déplie le tableau complet.
 - Sont pris en compte les 40 tours propres les plus récents de chaque pilote et ses 10 plus
   rapides (un record de qualif compte même après une longue course). Un virage dont le temps varie
   beaucoup d'un tour à l'autre devient une priorité de **régularité**.
-- **Voir dans la télémétrie** ouvre les deux tours superposés, zoomés sur ce virage.
+- **Télémétrie →** ouvre les deux tours superposés, zoomés sur ce virage.
 
 ## 5. Stratégie d'endurance
 
@@ -520,15 +519,15 @@ ou montre éteinte, TeamPace fonctionne exactement comme avant.
 - **Par tour** : BPM moyen (pondéré par le temps, sur les seules mesures valides), mini, maxi, part
   du tour mesurée, chaque secteur, le temps dans chaque zone, et le BPM **tous les 50 m**. Les
   mesures aberrantes (capteur secoué par le volant) sont écartées, jamais comptées comme 0.
-- **Analyse d'une session** : colonnes ♥ moy et ♥ max dans le tableau des tours (le détail au
-  survol), et un bloc **Cardio** : moyenne de la session, pic au départ (première minute après le
+- **Analyse d'une session** : une colonne **Cardio** dans le tour par tour (le détail au survol), et
+  une ligne **Cardio** dans le résumé : moyenne de la session, pic au départ (première minute après le
   drapeau vert, ou après la sortie des stands), maximum et temps dans chaque zone. Un coéquipier
   sans montre n'a simplement pas de chiffres.
 
   ![Le cardio dans l'analyse](docs/images/22-cardio-analyse.png)
 
-- **Télémétrie** : une courbe **Cardio** sous les autres pour le tour choisi, et la case
-  **♥ sur la carte** colore le tracé du vert (calme) au rouge (tendu) pour voir où vous montez.
+- **Télémétrie** : une courbe **Cardio** sous les autres pour le tour choisi, et l'interrupteur
+  **Cardio sur la carte** colore le tracé du vert (calme) au rouge (tendu) pour voir où vous montez.
 
   ![La courbe cardio](docs/images/21-cardio-telemetrie.png)
 

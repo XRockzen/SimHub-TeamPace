@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace User.TeamPace
 {
-    /// <summary>Row model for the analysis lap DataGrid (view 7). Supports INotifyPropertyChanged for live stats recalc.</summary>
+    /// <summary>A lap of the session analysis, and whether it is counted in the averages.</summary>
     public class AnalysisLapRow : INotifyPropertyChanged
     {
         public LmuLapRecord Lap { get; set; }
@@ -154,57 +154,22 @@ namespace User.TeamPace
         // Representative of race pace: valid, not lap 1, not a pit lap, not the lap after one
         public bool IsRhythmLap { get; set; }
 
-        // Highlights are recomputed over the checked laps, so they need notifications.
-        private bool _isBest, _isWorst, _isS1Best, _isS2Best, _isS3Best;
+        // Highlights are recomputed over the counted laps
+        private bool _isBest, _isS1Best, _isS2Best, _isS3Best;
 
-        public void SetHighlights(bool best, bool worst, bool s1, bool s2, bool s3)
+        public void SetHighlights(bool best, bool s1, bool s2, bool s3)
         {
-            if (best != _isBest || worst != _isWorst)
-            {
-                _isBest = best; _isWorst = worst;
-                OnPropertyChanged("LapTimeFg");
-            }
-            if (s1 != _isS1Best) { _isS1Best = s1; OnPropertyChanged("S1Fg"); }
-            if (s2 != _isS2Best) { _isS2Best = s2; OnPropertyChanged("S2Fg"); }
-            if (s3 != _isS3Best) { _isS3Best = s3; OnPropertyChanged("S3Fg"); }
+            _isBest = best; _isS1Best = s1; _isS2Best = s2; _isS3Best = s3;
         }
 
         // ── Colors ───────────────────────────────────────────────────────────
 
-        private const string ColNormal = "#DDFFFFFF";
-        private const string ColBest   = "#FF4CAF50";
-        private const string ColWorst  = "#FFEF5350";
-        private const string ColSector = "#FFBA68C8";
 
-        public string LapTimeFg
-        {
-            get
-            {
-                if (!IsValid) return "#66FFFFFF";
-                if (_isBest)  return ColBest;
-                if (_isWorst) return ColWorst;
-                return ColNormal;
-            }
-        }
+        public bool IsBest   { get { return _isBest; } }
+        public bool IsBestS1 { get { return _isS1Best; } }
+        public bool IsBestS2 { get { return _isS2Best; } }
+        public bool IsBestS3 { get { return _isS3Best; } }
 
-        public string S1Fg { get { return _isS1Best ? ColSector : ColNormal; } }
-        public string S2Fg { get { return _isS2Best ? ColSector : ColNormal; } }
-        public string S3Fg { get { return _isS3Best ? ColSector : ColNormal; } }
-
-        public string RowBg
-        {
-            get
-            {
-                if (IsTrackInvalidated) return "#14FF4444";
-                if (IsPitLap || IsOutLap) return "#0A1565B0";
-                return "Transparent";
-            }
-        }
-
-        // ── Gap to the fastest displayed driver on the same lap number ───────
-
-        public string TeamDelta   { get; set; }
-        public string TeamDeltaFg { get; set; }
 
         // ── Markers ───────────────────────────────────────────────────────────
 
@@ -220,21 +185,21 @@ namespace User.TeamPace
             get { return Lap.LimitsInvalid > 0 || (!IsValid && !IsPitLap && !IsOutLap); }
         }
 
-        public string FlagPit     { get { return IsPitLap ? "PIT" : (IsOutLap ? "SORTIE" : ""); } }
-        public string FlagTire    { get { return TireChanged ? "PNEU" : ""; } }
-        public string FlagInvalid { get { return IsTrackInvalidated ? "INV" : ""; } }
-        public string FlagWarning
+        /// <summary>What marked the lap, the most telling first: { word, colour }.</summary>
+        public System.Collections.Generic.List<string[]> Marks
         {
             get
             {
-                if (!string.IsNullOrEmpty(Lap.Penalty)) return "PÉN";
-                if (Lap.LimitsWarning > 0) return "AVERT";
-                if (Lap.LimitsNoAction > 0 && Lap.LimitsInvalid == 0) return "LIM";
-                return "";
+                var l = new System.Collections.Generic.List<string[]>();
+                if (!string.IsNullOrEmpty(Lap.Penalty)) l.Add(new[] { "Pénalité", "#CC8E24AA" });
+                if (IsPitLap) l.Add(new[] { "Stand", "#BB1565B0" });
+                else if (IsOutLap) l.Add(new[] { "Sortie", "#BB1565B0" });
+                if (IsTrackInvalidated) l.Add(new[] { "Invalidé", "#BBC62828" });
+                if (TireChanged && !IsPitLap) l.Add(new[] { "Pneus", "#BB2E7D32" });
+                if (Lap.Contacts > 0) l.Add(new[] { "Contact", "#CC5D4037" });
+                return l;
             }
         }
-        public string FlagContact { get { return Lap.Contacts > 0 ? "CHOC" : ""; } }
-        public string FlagWarningBg { get { return FlagWarning == "PÉN" ? "#CC8E24AA" : (FlagWarning == "AVERT" ? "#CCEF6C00" : "#66777777"); } }
 
         /// <summary>Plain-language summary shown when hovering the Info cell.</summary>
         public string InfoTooltip

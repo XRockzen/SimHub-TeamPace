@@ -191,7 +191,7 @@ namespace User.TeamPace
             _planBox.Items.Clear();
             if (!Saved) _planBox.Items.Add(new ComboBoxItem { Content = string.IsNullOrEmpty(_plan.Id) ? "Nouveau plan" : _plan.Id });
             foreach (var p in _plans)
-                _planBox.Items.Add(new ComboBoxItem { Tag = p, Content = p.Id, ToolTip = string.Format("{0} · {1}", p.Circuit, p.ClassLabel) });
+                _planBox.Items.Add(new ComboBoxItem { Tag = p, Content = p.Id, ToolTip = string.Format("{0} · {1}", Circuits.Name(p.Circuit), p.ClassLabel) });
             _planBox.SelectedItem = _planBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => i.Tag != null && ((StrategyPlan)i.Tag).Id == _plan.Id) ?? _planBox.Items[0];
             _building = was;
         }
@@ -244,14 +244,14 @@ namespace User.TeamPace
             c = Ui.Section(_body, "Course", null);
             var circuits = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in _drivers)
-                foreach (var s in d.Sessions) circuits.Add(s.TrackDisplayName + "  ·  " + LmuCategoryStyle.GetShortName(s.CarClass));
+                foreach (var s in d.Sessions) circuits.Add(s.TrackDisplayName + "|" + LmuCategoryStyle.GetShortName(s.CarClass));
             var cb = new ComboBox { Height = 28, FontSize = 13, MaxDropDownHeight = 420, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var x in circuits) cb.Items.Add(x);
-            cb.SelectedItem = _plan.Circuit + "  ·  " + _plan.ClassLabel;
+            Circuits.Fill(cb, circuits, null);
+            Circuits.Choose(cb, _plan.Circuit + "|" + _plan.ClassLabel);
             cb.SelectionChanged += (s, e) =>
             {
                 if (_building || cb.SelectedItem == null) return;
-                var parts = ((string)cb.SelectedItem).Split(new[] { "  ·  " }, StringSplitOptions.None);
+                var parts = Circuits.Chosen(cb).Split('|');
                 _plan.Circuit = parts[0]; _plan.ClassLabel = parts[1];
                 _plan.Overrides.Clear();
                 Later(Remeasure);
@@ -335,7 +335,7 @@ namespace User.TeamPace
         private void Stints()
         {
             var sim = _sim;
-            _body.Children.Add(Ui.PanelTitle("Déroulé", string.Format("{0} · {1} · {2}", _plan.Circuit, _plan.ClassLabel, _setupState.Text), sim.Stints.Count > 0 ? Figures(sim) : null));
+            _body.Children.Add(Ui.PanelTitle("Déroulé", string.Format("{0} · {1} · {2}", Circuits.Name(_plan.Circuit), _plan.ClassLabel, _setupState.Text), sim.Stints.Count > 0 ? Figures(sim) : null));
             MissingDrivers(_body);
             if (sim.Stints.Count == 0)
             {

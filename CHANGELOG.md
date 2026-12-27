@@ -3,6 +3,23 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.12.0
+
+- **Page circuit réorganisée** : un menu à gauche (Progression, Télémétrie, Plan de travail), une seule
+  page à droite.
+  - **Progression** : la courbe des meilleurs tours, puis un seul tableau pour tous les pilotes, avec
+    l'écart de chaque session à leur record.
+  - **Télémétrie** : une ligne par tour, avec ses valeurs sous le curseur. Un clic sur le nom ouvre le
+    choix du tour ; les courbes s'activent dans le menu.
+  - **Plan de travail** : les trois priorités d'abord ; les mesures et la liste des virages s'ouvrent
+    à la demande.
+- **Écran d'une session refait**, en trois pages : **Résumé** (un tableau, une colonne par pilote),
+  **Tour par tour** (une ligne par tour, tous les pilotes côte à côte) et **Course**.
+- **Course en relais** : les tours de la voiture se suivent dans une seule liste, avec qui conduisait.
+- **Circuits plus faciles à trouver** : leur nom usuel (Le Mans, Spa, Bahreïn · Outer) et un petit
+  drapeau, dans les tableaux comme dans les listes. Le nom complet de LMU se lit au survol.
+- **Moins de texte** : les phrases d'explication sous les titres de la Carrière ont disparu.
+
 ## 4.11.0
 
 - **Carrière réorganisée**, dans le même style que Stratégie et Overlay : un menu à gauche, une seule
@@ -360,7 +377,7 @@ inutile, et les outils s'enchaînent d'une seule façon.
   n'écrit en effet qu'un résultat par voiture, au nom du dernier pilote. TeamPace retrouve
   maintenant qui a conduit chaque tour (relais et passages sur la ligne enregistrés par LMU) :
   chacun garde **ses tours**, avec le résultat de la voiture, et la carte de session montre
-  l'équipage (« équipage : Amaury Marin 75 · Pascal Marin 51 tours »).
+  l'équipage (« équipage : Alex 75 · Sam 51 tours »).
 - LMU écrit un nouveau fichier de résultats à chaque fois qu'on rejoint une course en cours (après
   un relais, une déconnexion) : ces fichiers sont rassemblés et la course n'est gardée qu'une fois,
   dans sa version la plus complète.

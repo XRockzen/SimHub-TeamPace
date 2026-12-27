@@ -77,19 +77,6 @@ namespace User.TeamPace
 
         public bool IsRace    { get { return Record.IsRace; } }
         public bool IsFullSim { get { return Record.IsFullSim; } }
-
-        // ── Progression (delta vs. previous session on the same circuit) ─────
-
-        public bool   IsPersonalBest { get; set; }
-        public string Delta          { get; set; }
-        public string DeltaFg        { get; set; }
-        public string BestLapFg      { get { return IsPersonalBest ? "#FF4CAF50" : "#DDFFFFFF"; } }
-
-        // ── Shared with the other displayed drivers ───────────────────────────
-
-        public List<Brush> CommonColors { get; set; }
-        public bool   IsCommon { get { return CommonColors != null && CommonColors.Count > 0; } }
-        public string RowBg    { get { return IsCommon ? "#30FFC857" : "Transparent"; } }
     }
 
     /// <summary>Display row for the career circuit-bests DataGrid.</summary>
