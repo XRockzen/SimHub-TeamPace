@@ -75,7 +75,7 @@ namespace User.TeamPace
             var d = new Data();
             var race = OverlayService.Race;
             if (OverlayService.Demo && (race == null || race.Sim == null)) return Demo();
-            if (race == null || race.Sim == null) { d.Error = "Pas de plan de stratégie pour ce circuit : voir l'onglet Overlay."; return d; }
+            if (race == null || race.Sim == null) { d.Error = "Pas de plan pour ce circuit : créez-en un dans l'onglet Stratégie."; return d; }
             if (race.Error != null) { d.Error = race.Error; return d; }
             var sim = OverlayService.LiveSim ?? race.Sim;
             d.Plan = race.Plan.Id;

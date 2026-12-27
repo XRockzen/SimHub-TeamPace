@@ -409,37 +409,46 @@ du rétroviseur central. Il a quatre pages, qu'on fait défiler avec les boutons
 4. **Plan de travail** : la séance en cours, virage par virage (votre écart au premier passage,
    puis au dernier), et votre meilleur tour face à la référence.
 
-**Réglages** : l'onglet **Overlay** du plugin montre un aperçu et règle tout :
-- les **pages de chaque type de session**, dans un tableau (essais, qualif, course en lignes,
-  pages en colonnes). Par défaut : en essais la télémétrie, le coaching et le plan de travail ; en
-  qualif la télémétrie ; en course la télémétrie et la stratégie. Les boutons ne font défiler que
-  les pages du type de session en cours ;
-- l'affichage (taille, fond) ; **Placer l'overlay à l'écran** le montre pour le glisser où
-  vous voulez, la molette change sa taille ;
-- la durée affichée des courbes (la vitesse de défilement) et le fantôme ;
-- la **référence** : l'idéal de l'équipe (le meilleur passage de chaque virage, mis bout à bout),
-  mon meilleur tour, le meilleur tour de l'équipe ou celui d'un coéquipier ; et le circuit, qui
-  est sinon celui où vous roulez ;
-- le coaching : voix, nombre de virages, distance à laquelle la consigne s'affiche ;
-- le plan de stratégie suivi (sinon le dernier plan de l'équipe pour ce circuit).
+**Réglages** : dans l'onglet **Overlay**, le menu de gauche liste les trois overlays (**Bandeau**,
+**Pitwall**, **Cœur**) avec leur état, et les **Boutons du volant**. Chaque panneau se lit de haut en
+bas : l'interrupteur, l'aperçu, les réglages. Les « ? » donnent le détail au survol.
 
-**Boutons du volant** : dans l'onglet Overlay, section *Boutons du volant*, « Cliquer pour
-configurer » puis appuyez sur le bouton à associer, comme partout dans SimHub :
+![Les réglages de l'overlay](docs/images/24-overlay-reglages.png)
+
+Pour le bandeau, choisissez une page au-dessus de l'aperçu : il la montre, et ses réglages
+s'affichent juste dessous.
+
+- **Afficher en** : les sessions où la page est présente (essais, qualif, course). Par défaut : en
+  essais la télémétrie, le coaching et le plan de travail ; en qualif la télémétrie ; en course la
+  télémétrie et la stratégie. Les boutons ne font défiler que les pages de la session en cours ;
+- **propre à la page** : la durée des courbes et le fantôme (Télémétrie) ; le nombre de virages, la
+  distance de la consigne et la voix (Coaching) ; le plan de stratégie suivi, sinon le dernier de
+  l'équipe pour ce circuit (Course) ;
+- **Tour de référence** : l'idéal de l'équipe (le meilleur passage de chaque virage, mis bout à
+  bout), mon meilleur tour, le meilleur tour de l'équipe ou celui d'un coéquipier ; et le circuit,
+  qui est sinon celui où vous roulez ;
+- **Position et taille** : **Placer à l'écran** montre l'overlay pour le glisser où vous voulez, la
+  molette change sa taille.
+
+**Boutons du volant** : dans le menu *Boutons du volant* de l'onglet Overlay, cliquez sur le lien
+d'une ligne puis appuyez sur le bouton à associer, comme partout dans SimHub :
 
 | Bouton | Effet |
 |---|---|
 | A | page suivante |
 | B | selon la page : fantôme, voix, arrêt suivant, référence |
 | C | page précédente |
-| D | masquer ou afficher |
+| D | masquer ou afficher le bandeau |
+| P | masquer ou afficher le pitwall |
+| ♥ | masquer ou afficher le cœur |
 
-(Ce sont les actions `TeamPacePlugin.Overlay.*` de SimHub › *Contrôles et événements*.)
+(Ce sont les actions `TeamPacePlugin.*` de SimHub › *Contrôles et événements*.)
 
 ### Pitwall
 
 Pour le coéquipier qui suit la course dans la session pendant qu'un autre roule : sur **son**
 PC, son SimHub lit la voiture qu'il regarde et toutes les autres, sans lien entre les ordinateurs.
-Le pitwall est une fenêtre au-dessus du jeu (à cocher dans la section *Pitwall* de l'onglet
+Le pitwall est une fenêtre au-dessus du jeu (à activer dans le menu *Pitwall* de l'onglet
 Overlay), qui se déplace par son bandeau et se redimensionne par son coin :
 
 - **en haut**, le relais en cours, l'essence et sa marge, le **prochain arrêt recalculé** et **ce
@@ -483,7 +492,7 @@ ou montre éteinte, TeamPace fonctionne exactement comme avant.
 
 - **Le petit cœur** : un overlay discret, un cœur qui bat à votre rythme et le BPM dessous, sur
   un fond sombre pour rester lisible. Il se place dans un coin (en haut à droite par défaut) avec
-  **Placer le cœur à l'écran**, se masque et s'affiche avec un bouton du volant (action
+  **Placer à l'écran**, se masque et s'affiche avec un bouton du volant (action
   `TeamPacePlugin.Cardio.Afficher`). Gris avec « — » tant que la montre n'a pas de mesure valide.
 
   ![Le petit cœur](docs/images/20-cardio-overlay.png)
@@ -505,8 +514,8 @@ ou montre éteinte, TeamPace fonctionne exactement comme avant.
 
   ![Le cardio sur la carte](docs/images/23-cardio-carte.png)
 
-Le cardio est **partagé avec l'équipe** comme le reste de vos données ; la case *Partager mon
-cardio avec l'équipe* (onglet Overlay, section Cardio) le garde sur votre PC.
+Le cardio est **partagé avec l'équipe** comme le reste de vos données ; l'interrupteur
+*Partager avec l'équipe* (onglet Overlay, menu Cœur) permet de le garder sur votre PC.
 
 ## 7. Notifications
 

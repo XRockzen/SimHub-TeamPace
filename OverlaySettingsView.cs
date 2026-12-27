@@ -1,439 +1,553 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace User.TeamPace
 {
     /// <summary>
-    /// The "Overlay" tab: a live preview of the overlay and everything it can be set to
-    /// (display, telemetry, reference, coaching, race plan), plus the wheel buttons to map.
+    /// The "Overlay" tab. A menu on the left (the race band, the pitwall, the heart, the wheel
+    /// buttons), one panel on the right, always built the same way: on/off, preview, settings.
+    /// The band's settings follow the page picked above its preview. Explanations stay in the
+    /// tooltips of the "?" marks.
     /// </summary>
     internal class OverlaySettingsView : UserControl
     {
-        private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+        private enum Part { Band, Pitwall, Heart, Buttons }
+
+        // Kept while SimHub runs: the tab is rebuilt each time it is opened
+        private static Part _part = Part.Band;
+        private static OverlayPage _page = OverlayPage.Telemetry;
+
         private readonly List<DriverView> _drivers;
-        private readonly OverlayView _preview = new OverlayView();
+        private readonly StackPanel _menu = new StackPanel();
+        private readonly StackPanel _panel = new StackPanel();
+        private readonly ScrollViewer _scroll;
         private readonly DispatcherTimer _timer;
-        private readonly TextBlock _status = Ui.T("", 12.5, Ui.Muted);
-        private readonly StackPanel _root = new StackPanel();
-        private bool _building;
+        private readonly List<Action> _menuSync = new List<Action>(), _panelSync = new List<Action>(), _pageSync = new List<Action>();   // controls <- settings
+        private readonly Dictionary<Part, RadioButton> _items = new Dictionary<Part, RadioButton>();
+        private List<Action> _sync;   // where the controls being built go
+        private OverlayCanvas _preview;
+        private bool _syncing;
 
         public OverlaySettingsView(List<DriverView> drivers)
         {
             _drivers = drivers;
-            Content = new ScrollViewer { Content = _root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 6, 0) };
+
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(216) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.Children.Add(_menu);
+            var bounded = new Grid();
+            bounded.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 860 });
+            bounded.Children.Add(_panel);
+            _scroll = new ScrollViewer { Content = bounded, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0) };
+            Grid.SetColumn(_scroll, 2);
+            g.Children.Add(_scroll);
+            Content = g;
+
             _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
             _timer.Tick += (s, e) =>
             {
+                if (_preview == null) return;
                 if (!OverlayService.Live) OverlayService.DemoTick();
                 _preview.InvalidateVisual();
-                _heartPreview.InvalidateVisual();
-                UpdateHeartStatus();
+                if (_part == Part.Heart) _heartStatus.Text = HeartStatus();
             };
-            Action status = () => Dispatcher.BeginInvoke(new Action(() => _status.Text = "Référence : " + OverlayService.Status));
-            Loaded += (s, e) => { _timer.Start(); OverlayService.StatusChanged += status; status(); };
+            // The wheel buttons and the mouse wheel over an overlay change the settings too
+            Action refresh = () => Dispatcher.BeginInvoke(new Action(Refresh));
+            Loaded += (s, e) =>
+            {
+                _timer.Start();
+                OverlayService.StatusChanged += refresh; OverlaySettings.Changed += refresh;
+                Refresh();
+            };
             Unloaded += (s, e) =>
             {
                 _timer.Stop();
-                OverlayService.StatusChanged -= status;
-                if (OverlayService.EditMode) OverlayService.SetEditMode(false);
-                if (OverlayService.PitEditMode) OverlayService.SetPitEditMode(false);
-                if (OverlayService.HeartEditMode) OverlayService.SetHeartEditMode(false);
+                OverlayService.StatusChanged -= refresh; OverlaySettings.Changed -= refresh;
+                StopPlacing();
             };
-            Build();
+            BuildMenu();
+            Open(_part);
         }
 
-        private OverlaySettings S { get { return OverlaySettings.Current; } }
+        private static OverlaySettings S { get { return OverlaySettings.Current; } }
 
         private void Changed(bool reference)
         {
-            if (_building) return;
+            if (_syncing) return;
             OverlaySettings.Save();
             if (reference) OverlayService.RequestReference();
         }
 
-        private void Build()
+        private void Refresh()
         {
-            _building = true;
-            _root.Children.Clear();
-
-            // Preview, at its real size
-            var top = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            var frame = new Border { Child = _preview, Background = Ui.Frozen(Color.FromRgb(0x4A, 0x5A, 0x6C)), Padding = new Thickness(16), CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Top };
-            DockPanel.SetDock(frame, Dock.Left);
-            top.Children.Add(frame);
-            var side = new StackPanel { Margin = new Thickness(18, 4, 0, 0) };
-            var enable = Check("Afficher l'overlay en roulant", S.Enabled, v => { S.Enabled = v; Changed(false); });
-            enable.FontSize = 14;
-            side.Children.Add(enable);
-            side.Children.Add(Note("Il apparaît dès que LMU roule (fenêtré ou plein écran fenêtré), au-dessus du jeu, sans prendre la souris."));
-            var place = Ui.Button(OverlayService.EditMode ? "Terminé" : "Placer l'overlay à l'écran");
-            place.Margin = new Thickness(0, 10, 0, 0);
-            place.HorizontalAlignment = HorizontalAlignment.Left;
-            place.Click += (s, e) =>
+            _syncing = true;
+            try
             {
-                OverlayService.SetEditMode(!OverlayService.EditMode);
-                place.Content = OverlayService.EditMode ? "Terminé" : "Placer l'overlay à l'écran";
-            };
-            side.Children.Add(place);
-            side.Children.Add(Note("Glissez-le où vous voulez (par exemple à la place du rétroviseur), la molette change sa taille."));
-            _status.TextWrapping = TextWrapping.Wrap;
-            _status.Margin = new Thickness(0, 12, 0, 0);
-            side.Children.Add(_status);
-            top.Children.Add(side);
-            _root.Children.Add(top);
-
-            var wrap = new WrapPanel();
-            wrap.Children.Add(Section("Affichage", Display()));
-            wrap.Children.Add(Section("Télémétrie", Telemetry()));
-            wrap.Children.Add(Section("Référence", Reference()));
-            wrap.Children.Add(Section("Coaching", Coaching()));
-            wrap.Children.Add(Section("Course", Race()));
-            wrap.Children.Add(Section("Boutons du volant", Buttons()));
-            wrap.Children.Add(Section("Pitwall : coéquipier spectateur", Pitwall()));
-            wrap.Children.Add(Section("Cardio : montre Da Fit", HeartSection()));
-            _root.Children.Add(wrap);
-            _building = false;
-        }
-
-        // ─── Sections ─────────────────────────────────────────────────────────
-
-        private UIElement Display()
-        {
-            var p = new StackPanel();
-            p.Children.Add(SliderRow("Taille", 40, 300, S.Scale * 100, v => string.Format("{0:0} %", v), v => { S.Scale = v / 100; Changed(false); }));
-            p.Children.Add(SliderRow("Fond", 0, 100, S.Opacity * 100, v => string.Format("{0:0} %", v), v => { S.Opacity = v / 100; Changed(false); }));
-            p.Children.Add(Label("Pages par type de session (A / C pour passer de l'une à l'autre)"));
-            p.Children.Add(SessionTable());
-            return p;
-        }
-
-        /// <summary>Which pages each kind of session shows: sessions in rows, pages in columns.</summary>
-        private UIElement SessionTable()
-        {
-            var g = new Grid { Margin = new Thickness(0, 2, 0, 0) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(70) });
-            for (int c = 0; c < 4; c++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            for (int r = 0; r < 4; r++) g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(r == 0 ? 22 : 28) });
-            var heads = new[] { "Télémétrie", "Coaching", "Course", "Plan" };
-            for (int c = 0; c < 4; c++)
-            {
-                var h = Ui.T(heads[c], 11.5, Ui.Muted);
-                h.HorizontalAlignment = HorizontalAlignment.Center;
-                h.ToolTip = OverlaySettings.PageName((OverlayPage)c);
-                Grid.SetColumn(h, c + 1);
-                g.Children.Add(h);
+                foreach (var a in _menuSync) a();
+                foreach (var a in _panelSync) a();
+                foreach (var a in _pageSync) a();
             }
-            for (int r = 0; r < 3; r++)
+            finally { _syncing = false; }
+        }
+
+        private static void StopPlacing()
+        {
+            if (OverlayService.EditMode) OverlayService.SetEditMode(false);
+            if (OverlayService.PitEditMode) OverlayService.SetPitEditMode(false);
+            if (OverlayService.HeartEditMode) OverlayService.SetHeartEditMode(false);
+        }
+
+        // ─── Menu ─────────────────────────────────────────────────────────────
+
+        private void BuildMenu()
+        {
+            MenuItem("Bandeau", Part.Band, () => S.Enabled);
+            MenuItem("Pitwall", Part.Pitwall, () => S.PitwallEnabled);
+            MenuItem("Cœur", Part.Heart, () => S.HeartEnabled);
+            _menu.Children.Add(new Border { Height = 1, Background = Ui.HeaderBg, Margin = new Thickness(12, 8, 12, 8) });
+            MenuItem("Boutons du volant", Part.Buttons, null);
+        }
+
+        private void MenuItem(string title, Part part, Func<bool> on)
+        {
+            var line = new DockPanel();
+            if (on != null)
             {
-                var kind = (SessionKind)r;
-                var bg = new Border { Background = r % 2 == 0 ? Ui.Panel : Brushes.Transparent, CornerRadius = new CornerRadius(4) };
-                Grid.SetRow(bg, r + 1); Grid.SetColumnSpan(bg, 5);
-                g.Children.Add(bg);
-                var name = Ui.T(OverlaySettings.SessionName(kind), 12.5, Ui.Text);
-                name.Margin = new Thickness(6, 0, 0, 0);
-                Grid.SetRow(name, r + 1);
-                g.Children.Add(name);
-                for (int c = 0; c < 4; c++)
+                var state = Ui.T("", 12);
+                DockPanel.SetDock(state, Dock.Right);
+                line.Children.Add(state);
+                _menuSync.Add(() => { state.Text = on() ? "Activé" : "Désactivé"; state.Foreground = on() ? Ui.Green : Ui.Faint; });
+            }
+            line.Children.Add(Ui.T(title, 14, Ui.Text));
+            var b = new RadioButton { Content = line, GroupName = "OverlayMenu", IsChecked = part == _part, Margin = new Thickness(0, 0, 0, 4) };
+            b.SetResourceReference(StyleProperty, "SideMenuItem");
+            b.Checked += (s, e) => { StopPlacing(); Open(part); };
+            _items[part] = b;
+            _menu.Children.Add(b);
+        }
+
+        private void Open(Part part)
+        {
+            _part = part;
+            _preview = null;
+            _panelSync.Clear();
+            _pageSync.Clear();
+            _sync = _panelSync;
+            _scroll.ScrollToTop();
+            _panel.Children.Clear();
+            switch (part)
+            {
+                case Part.Band:    Band(); break;
+                case Part.Pitwall: Pitwall(); break;
+                case Part.Heart:   HeartPanel(); break;
+                default:           Buttons(); break;
+            }
+            Refresh();
+        }
+
+        // ─── The band ─────────────────────────────────────────────────────────
+
+        private void Band()
+        {
+            Title("Bandeau", "Au-dessus du jeu pendant que vous roulez.", () => S.Enabled, v => S.Enabled = v);
+
+            // The pages, above the preview: the one picked is previewed and set just below
+            var tabs = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 8) };
+            var view = new OverlayView { PreviewPage = (int)_page };
+            var card = new StackPanel();
+            for (int i = 0; i < 4; i++)
+            {
+                var page = (OverlayPage)i;
+                var body = new StackPanel();
+                var name = Ui.T(OverlaySettings.PageName(page), 13.5, Ui.Text, FontWeights.SemiBold);
+                name.HorizontalAlignment = HorizontalAlignment.Center;
+                var where = Ui.T("", 11.5, Ui.Muted);
+                where.HorizontalAlignment = HorizontalAlignment.Center;
+                body.Children.Add(name);
+                body.Children.Add(where);
+                _sync.Add(() => where.Text = Sessions(page));
+                var tab = new RadioButton { Content = body, GroupName = "OverlayPages", IsChecked = page == _page, Margin = new Thickness(i == 0 ? 0 : 3, 0, i == 3 ? 0 : 3, 0) };
+                tab.SetResourceReference(StyleProperty, "PageTab");
+                tab.Checked += (s, e) =>
                 {
-                    int index = r * 4 + c;
-                    var box = new CheckBox { IsChecked = S.SessionPages[index], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                                             ToolTip = OverlaySettings.PageName((OverlayPage)c) + " en " + OverlaySettings.SessionName(kind).ToLowerInvariant() };
-                    box.Checked += (snd, e) => { S.SessionPages[index] = true; Changed(false); };
-                    box.Unchecked += (snd, e) => { S.SessionPages[index] = false; Changed(false); };
-                    Grid.SetRow(box, r + 1); Grid.SetColumn(box, c + 1);
-                    g.Children.Add(box);
-                }
+                    _page = page;
+                    view.PreviewPage = (int)page;
+                    PageSettings(card);
+                    Refresh();
+                };
+                tabs.Children.Add(tab);
             }
-            return g;
-        }
+            _panel.Children.Add(tabs);
+            Preview(view);
+            _panel.Children.Add(card);
+            PageSettings(card);
 
-        private UIElement Telemetry()
-        {
-            var p = new StackPanel();
-            p.Children.Add(SliderRow("Durée affichée", 3, 20, S.WindowSec, v => string.Format("{0:0} s", v), v => { S.WindowSec = Math.Round(v); Changed(false); }));
-            p.Children.Add(Note("Plus la durée est courte, plus les courbes défilent vite."));
-            p.Children.Add(Check("Fantôme de la référence (bouton B)", S.Ghost, v => { S.Ghost = v; Changed(false); }));
-            return p;
-        }
-
-        private UIElement Reference()
-        {
-            var p = new StackPanel();
-            p.Children.Add(Label("Tour de référence"));
-            var cb = new ComboBox { Height = 26, FontSize = 12.5, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-            var options = new List<KeyValuePair<string, string>>
+            var r = Card("Tour de référence", "Le tour auquel vous êtes comparé : écart, fantôme, coaching et plan de travail.");
+            ComboRow(r, "Comparer à", null, ReferenceOptions(), () => S.Reference + "|" + (S.Reference == "driver" ? S.ReferenceDriver : ""), key =>
             {
-                new KeyValuePair<string, string>("ideal|", "Idéal de l'équipe (meilleur passage de chaque virage)"),
-                new KeyValuePair<string, string>("mine|", "Mon meilleur tour"),
-                new KeyValuePair<string, string>("team|", "Meilleur tour de l'équipe"),
-            };
-            foreach (var td in LmuTeamSync.GetDrivers().Skip(1))
-                options.Add(new KeyValuePair<string, string>("driver|" + td.Name, "Meilleur tour de " + td.Name));
-            string current = S.Reference + "|" + (S.Reference == "driver" ? S.ReferenceDriver : "");
-            foreach (var o in options)
-            {
-                var item = new ComboBoxItem { Content = o.Value, Tag = o.Key };
-                cb.Items.Add(item);
-                if (o.Key == current) cb.SelectedItem = item;
-            }
-            if (cb.SelectedItem == null) cb.SelectedIndex = 0;
-            cb.SelectionChanged += (s, e) =>
-            {
-                if (_building) return;
-                var parts = ((string)((ComboBoxItem)cb.SelectedItem).Tag).Split('|');
+                var parts = key.Split('|');
                 S.Reference = parts[0]; S.ReferenceDriver = parts[1].Length > 0 ? parts[1] : null;
                 Changed(true);
-            };
-            p.Children.Add(cb);
+            });
+            ComboRow(r, "Circuit", "Choisissez un circuit pour charger sa référence avant de rouler.", CircuitOptions(), () => S.Circuit == null ? "" : S.Circuit + "|" + S.ClassLabel, key =>
+            {
+                var parts = key.Split('|');
+                S.Circuit = parts.Length == 2 ? parts[0] : null; S.ClassLabel = parts.Length == 2 ? parts[1] : null;
+                Changed(true);
+            });
+            var status = new TextBlock { FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var reload = Ui.SmallButton("Recharger");
+            reload.Margin = new Thickness(12, 0, 0, 0);
+            reload.Click += (s, e) => OverlayService.RequestReference();
+            _sync.Add(() => status.Text = OverlayService.Status);
+            Row(r, "État", null, status, reload);
 
-            p.Children.Add(Label("Circuit"));
-            var circuits = new ComboBox { Height = 26, FontSize = 12.5, Width = 300, HorizontalAlignment = HorizontalAlignment.Left, MaxDropDownHeight = 400 };
-            circuits.Items.Add(new ComboBoxItem { Content = "Automatique : le circuit où vous roulez", Tag = null });
+            var d = Card("Position et taille", null);
+            Place(d, () => OverlayService.EditMode, OverlayService.SetEditMode);
+            SliderRow(d, "Taille", null, 40, 300, () => S.Scale * 100, v => S.Scale = v / 100, v => string.Format("{0:0} %", v), false);
+            SliderRow(d, "Opacité du fond", null, 0, 100, () => S.Opacity * 100, v => S.Opacity = v / 100, v => string.Format("{0:0} %", v), false);
+            ButtonLink(d);
+        }
+
+        /// <summary>The settings of the page previewed, in the same place for the four of them.</summary>
+        private void PageSettings(StackPanel host)
+        {
+            _pageSync.Clear();
+            _sync = _pageSync;
+            host.Children.Clear();
+            var page = _page;
+            var c = Card("Page " + OverlaySettings.PageName(page), null, host);
+
+            var chips = new StackPanel { Orientation = Orientation.Horizontal };
+            for (int k = 0; k < 3; k++)
+            {
+                int index = k * 4 + (int)page;
+                var chip = new ToggleButton { Content = OverlaySettings.SessionName((SessionKind)k), Margin = new Thickness(0, 0, 6, 0) };
+                chip.SetResourceReference(StyleProperty, "ChipToggle");
+                chip.Click += (s, e) => { S.SessionPages[index] = chip.IsChecked == true; Changed(false); };
+                _sync.Add(() => chip.IsChecked = S.SessionPages[index]);
+                chips.Children.Add(chip);
+            }
+            Row(c, "Afficher en", "Les boutons A et C ne font défiler que les pages de la session en cours.", chips, null);
+
+            switch (page)
+            {
+                case OverlayPage.Telemetry:
+                    SliderRow(c, "Durée des courbes", "Plus elle est courte, plus les courbes défilent vite.", 3, 20, () => S.WindowSec, v => S.WindowSec = Math.Round(v), v => string.Format("{0:0} s", v), false);
+                    SwitchRow(c, "Fantôme", "Les pédales du tour de référence, en pointillés. Bouton B pendant la course.", () => S.Ghost, v => S.Ghost = v);
+                    break;
+                case OverlayPage.Coaching:
+                    CornersRow(c);
+                    SliderRow(c, "Consigne affichée", "Distance avant le point de freinage de la référence.", 150, 600, () => S.AnnounceMeters, v => S.AnnounceMeters = Math.Round(v / 10) * 10, v => string.Format("{0:0} m avant", v), false);
+                    var test = Ui.SmallButton("Tester");
+                    test.Margin = new Thickness(12, 0, 0, 0);
+                    test.Click += (s, e) => OverlayService.Say("Virage 5 : freine 15 mètres plus tard");
+                    SwitchRow(c, "Voix", "La consigne est lue dans la ligne droite d'avant, sur cette page seulement. Bouton B pendant la course.", () => S.Voice, v => S.Voice = v, test);
+                    break;
+                case OverlayPage.Race:
+                    PlanRow(c);
+                    break;
+                default:
+                    CornersRow(c);
+                    break;
+            }
+            _sync = _panelSync;
+        }
+
+        private void CornersRow(Panel c)
+        {
+            SliderRow(c, "Virages travaillés", "Les plus coûteux face à la référence. Réglage commun au Coaching et au Plan de travail.", 1, 3, () => S.CoachCorners, v => S.CoachCorners = (int)Math.Round(v), v => string.Format("{0:0}", v), true);
+        }
+
+        private void PlanRow(Panel c)
+        {
+            var plans = new List<KeyValuePair<string, string>> { Option("", "Automatique : le dernier plan du circuit") };
+            foreach (var plan in StrategyEngine.SavedPlans()) plans.Add(Option(plan.Id, plan.Id + "  ·  " + plan.Circuit));
+            ComboRow(c, "Plan de stratégie", "Les plans se préparent dans l'onglet Stratégie. Réglage commun à la page Course et au pitwall.", plans, () => S.StrategyPlan ?? "", key =>
+            {
+                S.StrategyPlan = key.Length > 0 ? key : null;
+                Changed(true);
+            });
+        }
+
+        private static string Sessions(OverlayPage page)
+        {
+            var names = new List<string>();
+            for (int k = 0; k < 3; k++) if (S.Shows((SessionKind)k, page)) names.Add(OverlaySettings.SessionName((SessionKind)k).ToLowerInvariant());
+            return names.Count == 3 ? "toujours" : names.Count == 0 ? "jamais" : "en " + string.Join(" et ", names);
+        }
+
+        private static List<KeyValuePair<string, string>> ReferenceOptions()
+        {
+            var options = new List<KeyValuePair<string, string>>
+            {
+                Option("ideal|", "Idéal de l'équipe (meilleur passage de chaque virage)"),
+                Option("mine|", "Mon meilleur tour"),
+                Option("team|", "Meilleur tour de l'équipe"),
+            };
+            foreach (var td in LmuTeamSync.GetDrivers().Skip(1)) options.Add(Option("driver|" + td.Name, "Meilleur tour de " + td.Name));
+            return options;
+        }
+
+        private List<KeyValuePair<string, string>> CircuitOptions()
+        {
+            var options = new List<KeyValuePair<string, string>> { Option("", "Automatique : le circuit où vous roulez") };
             var seen = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in _drivers)
                 foreach (var s in d.Sessions) seen.Add(s.TrackDisplayName + "|" + LmuCategoryStyle.GetShortName(s.CarClass));
-            foreach (var key in seen)
-            {
-                var parts = key.Split('|');
-                var item = new ComboBoxItem { Content = parts[0] + "  ·  " + parts[1], Tag = key };
-                circuits.Items.Add(item);
-                if (S.Circuit == parts[0] && S.ClassLabel == parts[1]) circuits.SelectedItem = item;
-            }
-            if (circuits.SelectedItem == null) circuits.SelectedIndex = 0;
-            circuits.SelectionChanged += (s, e) =>
-            {
-                if (_building) return;
-                var tag = (string)((ComboBoxItem)circuits.SelectedItem).Tag;
-                if (tag == null) { S.Circuit = null; S.ClassLabel = null; }
-                else { var parts = tag.Split('|'); S.Circuit = parts[0]; S.ClassLabel = parts[1]; }
-                Changed(true);
-            };
-            p.Children.Add(circuits);
-            p.Children.Add(Note("Choisir un circuit permet de préparer la référence avant de rouler."));
-            var reload = Ui.SmallButton("Recharger la référence");
-            reload.HorizontalAlignment = HorizontalAlignment.Left;
-            reload.Margin = new Thickness(0, 8, 0, 0);
-            reload.Click += (s, e) => OverlayService.RequestReference();
-            p.Children.Add(reload);
-            return p;
+            foreach (var key in seen) options.Add(Option(key, key.Replace("|", "  ·  ")));
+            return options;
         }
 
-        private UIElement Coaching()
+        // ─── Pitwall ──────────────────────────────────────────────────────────
+
+        private void Pitwall()
         {
-            var p = new StackPanel();
-            var voice = new StackPanel { Orientation = Orientation.Horizontal };
-            voice.Children.Add(Check("Annonces vocales (bouton B)", S.Voice, v => { S.Voice = v; Changed(false); }));
-            var test = Ui.SmallButton("Tester");
-            test.Margin = new Thickness(10, 0, 0, 0);
-            test.Click += (s, e) => OverlayService.Say("Virage 5 : freine 15 mètres plus tard");
-            voice.Children.Add(test);
-            p.Children.Add(voice);
-            p.Children.Add(Note("La consigne est lue dans la ligne droite d'avant, seulement sur la page Coaching."));
-            p.Children.Add(SliderRow("Virages travaillés", 1, 3, S.CoachCorners, v => string.Format("{0:0}", v), v => { S.CoachCorners = (int)Math.Round(v); Changed(true); }));
-            p.Children.Add(SliderRow("Consigne affichée", 150, 600, S.AnnounceMeters, v => string.Format("{0:0} m avant", v), v => { S.AnnounceMeters = Math.Round(v / 10) * 10; Changed(false); }));
-            p.Children.Add(Note("Les virages viennent du Plan de travail : les plus coûteux face à la référence."));
-            return p;
+            Title("Pitwall", "Pour suivre la course en spectateur pendant qu'un coéquipier roule.", () => S.PitwallEnabled, v => S.PitwallEnabled = v);
+            Preview(new PitwallView());
+            var c = Card("Course suivie", null);
+            PlanRow(c);
+            var d = Card("Position et taille", null);
+            Place(d, () => OverlayService.PitEditMode, OverlayService.SetPitEditMode, "Glissez-le par son bandeau, redimensionnez-le par son coin.");
+            SliderRow(d, "Taille du texte", null, 40, 300, () => S.PitScale * 100, v => S.PitScale = v / 100, v => string.Format("{0:0} %", v), false);
+            ButtonLink(d);
         }
 
-        private UIElement Race()
+        // ─── Heart rate ───────────────────────────────────────────────────────
+
+        private readonly TextBlock _heartStatus = new TextBlock { FontSize = 12.5, Foreground = Ui.Text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+
+        private void HeartPanel()
         {
-            var p = new StackPanel();
-            p.Children.Add(Label("Plan de stratégie suivi"));
-            var cb = new ComboBox { Height = 26, FontSize = 12.5, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-            cb.Items.Add(new ComboBoxItem { Content = "Automatique : le dernier plan du circuit", Tag = null });
-            foreach (var plan in StrategyEngine.SavedPlans())
-            {
-                var item = new ComboBoxItem { Content = plan.Id + "  ·  " + plan.Circuit, Tag = plan.Id };
-                cb.Items.Add(item);
-                if (plan.Id == S.StrategyPlan) cb.SelectedItem = item;
-            }
-            if (cb.SelectedItem == null) cb.SelectedIndex = 0;
-            cb.SelectionChanged += (s, e) => { if (_building) return; S.StrategyPlan = (string)((ComboBoxItem)cb.SelectedItem).Tag; Changed(true); };
-            p.Children.Add(cb);
-            p.Children.Add(Note("La page Course suit ce plan : tours avant l'arrêt, marge d'essence, écart au plan, pilote et pneus de l'arrêt."));
-            return p;
+            Title("Cœur", "Votre fréquence cardiaque, avec la montre Da Fit.", () => S.HeartEnabled, v => S.HeartEnabled = v);
+            Preview(new HeartView());
+            var c = Card("Montre", null);
+            var old = _heartStatus.Parent as Panel;   // from the last time this panel was open
+            if (old != null) old.Children.Remove(_heartStatus);
+            _heartStatus.Text = HeartStatus();
+            Row(c, "État", "Le cœur s'affiche dans le jeu dès que le plugin Montre Da Fit est actif.", _heartStatus, null);
+            SwitchRow(c, "Partager avec l'équipe", "Votre BPM est enregistré avec chaque tour que vous roulez. Désactivé, il reste sur ce PC.", () => S.ShareHeart, v => S.ShareHeart = v, null, () => LmuTeamSync.ExportAsync());
+            var d = Card("Position et taille", null);
+            Place(d, () => OverlayService.HeartEditMode, OverlayService.SetHeartEditMode);
+            SliderRow(d, "Taille", null, 50, 400, () => S.HeartScale * 100, v => S.HeartScale = v / 100, v => string.Format("{0:0} %", v), false);
+            ButtonLink(d);
         }
 
-        /// <summary>SimHub's own "click to configure" control, one per wheel button, as everywhere in SimHub.</summary>
-        private UIElement Buttons()
+        private static string HeartStatus()
         {
-            var p = new StackPanel();
-            string prefix = typeof(TeamPacePlugin).Name + ".";   // SimHub names a plugin's actions after its class
-            foreach (var row in new[]
-            {
-                new[] { "A", "Overlay.PageSuivante", "Page suivante" },
-                new[] { "B", "Overlay.Action", "Action de la page" },
-                new[] { "C", "Overlay.PagePrecedente", "Page précédente" },
-                new[] { "D", "Overlay.Afficher", "Masquer / afficher" },
-            })
-            {
-                var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0), MinHeight = 30 };
-                var key = Ui.T(row[0], 13, Ui.Amber, FontWeights.Bold);
-                key.Width = 20;
-                DockPanel.SetDock(key, Dock.Left);
-                line.Children.Add(key);
-                FrameworkElement editor = null;
-                try
-                {
-                    editor = new SimHub.Plugins.UI.ControlsEditor { ActionName = prefix + row[1], FriendlyName = row[2] };
-                }
-                catch (Exception ex) { SimHub.Logging.Current.Warn("[TeamPace] Controls editor: " + ex.Message); }
-                if (editor == null)
-                {
-                    var txt = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Text };
-                    txt.Text = row[2] + " : action « " + prefix + row[1] + " » dans Contrôles et événements";
-                    editor = txt;
-                }
-                line.Children.Add(editor);
-                p.Children.Add(line);
-            }
-            p.Children.Add(Note("Cliquez puis appuyez sur le bouton du volant à associer, comme partout dans SimHub. B dépend de la page : fantôme, voix, arrêt suivant, référence."));
-            return p;
+            return !Heart.Present ? "Plugin Montre Da Fit absent ou désactivé"
+                 : Heart.Bpm > 0 ? string.Format("Connectée : {0} bpm (zone {1})", Heart.Bpm, Heart.Zone)
+                 : "En attente d'une mesure" + (string.IsNullOrEmpty(Heart.State) ? "" : " (" + Heart.State + ")");
         }
 
-        /// <summary>The pitwall, shown on the computer of the teammate who follows the race in the session.</summary>
-        private UIElement Pitwall()
+        // ─── Wheel buttons ────────────────────────────────────────────────────
+
+        private void Buttons()
         {
-            var p = new StackPanel();
-            p.Children.Add(Note("Pour le coéquipier qui suit la course dans la session pendant qu'un autre roule : sur son PC, son SimHub lit la voiture qu'il regarde. Il voit le relais, l'essence, le prochain arrêt recalculé à chaque tour et ce qu'il faut régler dans le menu des stands."));
-            p.Children.Add(Check("Afficher le pitwall pendant la session", S.PitwallEnabled, v => { S.PitwallEnabled = v; Changed(false); }));
-            var place = Ui.Button(OverlayService.PitEditMode ? "Terminé" : "Placer le pitwall à l'écran");
-            place.Margin = new Thickness(0, 8, 0, 0);
-            place.HorizontalAlignment = HorizontalAlignment.Left;
-            place.Click += (s, e) =>
-            {
-                OverlayService.SetPitEditMode(!OverlayService.PitEditMode);
-                place.Content = OverlayService.PitEditMode ? "Terminé" : "Placer le pitwall à l'écran";
-            };
-            p.Children.Add(place);
-            p.Children.Add(SliderRow("Taille du texte", 40, 300, S.PitScale * 100, v => string.Format("{0:0} %", v), v => { S.PitScale = v / 100; Changed(false); }));
-            p.Children.Add(Note("Sous le bandeau, l'analyse de course de toutes les voitures, en direct. La fenêtre se déplace par son bandeau et se redimensionne par son coin."));
-            p.Children.Add(ControlRow("P", "Pitwall.Afficher", "Masquer / afficher"));
-            p.Children.Add(Note("Il suit le plan de stratégie choisi dans la section Course."));
-            return p;
+            Title("Boutons du volant", "Cliquez sur le lien d'une ligne, puis appuyez sur le bouton à associer.", null, null);
+            var b = Card("Bandeau", null);
+            ActionRow(b, "A", "Overlay.PageSuivante", "Page suivante", null);
+            ActionRow(b, "B", "Overlay.Action", "Action de la page", "Télémétrie : fantôme. Coaching : voix. Course : arrêt suivant. Plan de travail : changer de référence.");
+            ActionRow(b, "C", "Overlay.PagePrecedente", "Page précédente", null);
+            ActionRow(b, "D", "Overlay.Afficher", "Masquer / afficher", null);
+            ActionRow(Card("Pitwall", null), "P", "Pitwall.Afficher", "Masquer / afficher", null);
+            ActionRow(Card("Cœur", null), "♥", "Cardio.Afficher", "Masquer / afficher", null);
         }
 
-        private readonly HeartView _heartPreview = new HeartView();
-        private readonly TextBlock _heartStatus = Ui.T("", 12.5, Ui.Muted);
-
-        /// <summary>The heart rate of the "Montre Da Fit" plugin: the small overlay and what is recorded.</summary>
-        private UIElement HeartSection()
+        /// <summary>One action with SimHub's own "click to configure" control, as everywhere in SimHub.</summary>
+        private static void ActionRow(Panel card, string key, string action, string label, string help)
         {
-            var p = new StackPanel();
-            var top = new DockPanel();
-            var frame = new Border { Child = _heartPreview, Background = Ui.Frozen(Color.FromRgb(0x4A, 0x5A, 0x6C)), Padding = new Thickness(8), CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Top };
-            DockPanel.SetDock(frame, Dock.Left);
-            top.Children.Add(frame);
-            var side = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
-            _heartStatus.TextWrapping = TextWrapping.Wrap;
-            side.Children.Add(_heartStatus);
-            side.Children.Add(Check("Afficher le petit cœur en roulant", S.HeartEnabled, v => { S.HeartEnabled = v; Changed(false); }));
-            var place = Ui.Button(OverlayService.HeartEditMode ? "Terminé" : "Placer le cœur à l'écran");
-            place.Margin = new Thickness(0, 8, 0, 0);
-            place.HorizontalAlignment = HorizontalAlignment.Left;
-            place.Click += (s, e) =>
-            {
-                OverlayService.SetHeartEditMode(!OverlayService.HeartEditMode);
-                place.Content = OverlayService.HeartEditMode ? "Terminé" : "Placer le cœur à l'écran";
-            };
-            side.Children.Add(place);
-            top.Children.Add(side);
-            p.Children.Add(top);
-            p.Children.Add(Note("Glissez-le dans un coin (en haut à droite par défaut), la molette change sa taille. Il apparaît dans le jeu quand le plugin Montre Da Fit est là."));
-            p.Children.Add(SliderRow("Taille", 50, 400, S.HeartScale * 100, v => string.Format("{0:0} %", v), v => { S.HeartScale = v / 100; Changed(false); }));
-            p.Children.Add(ControlRow("♥", "Cardio.Afficher", "Masquer / afficher"));
-            p.Children.Add(Check("Partager mon cardio avec l'équipe", S.ShareHeart, v => { S.ShareHeart = v; Changed(false); LmuTeamSync.ExportAsync(); }));
-            p.Children.Add(Note("En roulant, TeamPace enregistre avec chaque tour votre BPM moyen, mini et maxi, chaque secteur, le temps dans chaque zone et le BPM tous les 50 m : à voir dans l'analyse des sessions et la télémétrie. Rien n'est enregistré en spectateur."));
-            UpdateHeartStatus();
-            return p;
-        }
-
-        private void UpdateHeartStatus()
-        {
-            string text = !Heart.Present ? "Plugin Montre Da Fit absent ou désactivé : rien n'est enregistré."
-                        : Heart.Bpm > 0 ? string.Format("Montre connectée : {0} bpm (zone {1})", Heart.Bpm, Heart.Zone)
-                        : "Montre : " + (string.IsNullOrEmpty(Heart.State) ? "pas de mesure" : Heart.State) + ", en attente d'une mesure valide.";
-            if (_heartStatus.Text != text) _heartStatus.Text = text;
-        }
-
-        private static UIElement ControlRow(string key, string action, string label)
-        {
-            var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0), MinHeight = 30 };
-            var k = Ui.T(key, 13, Ui.Amber, FontWeights.Bold);
-            k.Width = 20;
-            DockPanel.SetDock(k, Dock.Left);
-            line.Children.Add(k);
             string name = typeof(TeamPacePlugin).Name + "." + action;   // SimHub names a plugin's actions after its class
+            var line = new DockPanel { MinHeight = 34, Margin = new Thickness(0, 2, 0, 2) };
+            var tile = new Border
+            {
+                Width = 26, Height = 26, CornerRadius = new CornerRadius(5), Background = Ui.Selected, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = key, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Ui.Amber, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            DockPanel.SetDock(tile, Dock.Left);
+            line.Children.Add(tile);
+            var mark = HelpMark(help ?? "");   // its place is kept on every line, so they all align
+            if (help == null) mark.Visibility = Visibility.Hidden;
+            DockPanel.SetDock(mark, Dock.Right);
+            line.Children.Add(mark);
             FrameworkElement editor = null;
-            try { editor = new SimHub.Plugins.UI.ControlsEditor { ActionName = name, FriendlyName = label }; }
+            try { editor = new SimHub.Plugins.UI.ControlsEditor { ActionName = name, FriendlyName = label, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center }; }
             catch (Exception ex) { SimHub.Logging.Current.Warn("[TeamPace] Controls editor: " + ex.Message); }
-            if (editor == null) editor = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Text, Text = label + " : action « " + name + " » dans Contrôles et événements" };
+            if (editor == null)
+                editor = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Text, VerticalAlignment = VerticalAlignment.Center, Text = label + " : action « " + name + " » dans Contrôles et événements" };
             line.Children.Add(editor);
-            return line;
+            card.Children.Add(line);
         }
 
-        // ─── Widgets ──────────────────────────────────────────────────────────
-
-        private static UIElement Section(string title, UIElement body)
+        private void ButtonLink(Panel card)
         {
-            var p = new StackPanel();
-            p.Children.Add(Ui.T(title, 14.5, Ui.Text, FontWeights.SemiBold));
-            var inner = body as FrameworkElement;
-            if (inner != null) inner.Margin = new Thickness(0, 6, 0, 0);
-            p.Children.Add(body);
-            var c = Ui.Card(p, new Thickness(14, 12, 14, 12));
-            c.Width = 380;
-            c.Margin = new Thickness(0, 0, 12, 12);
-            c.VerticalAlignment = VerticalAlignment.Top;
-            return c;
+            var b = Ui.SmallButton("Associer");
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.Click += (s, e) => _items[Part.Buttons].IsChecked = true;
+            Row(card, "Boutons du volant", null, b, null);
         }
 
-        private static TextBlock Label(string text)
+        // ─── Building blocks ──────────────────────────────────────────────────
+
+        private void Title(string title, string subtitle, Func<bool> get, Action<bool> set)
         {
-            var t = Ui.T(text, 12, Ui.Muted);
-            t.Margin = new Thickness(0, 8, 0, 3);
-            return t;
+            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+            if (get != null)
+            {
+                var sw = MakeSwitch(get, v => { set(v); Changed(false); });
+                DockPanel.SetDock(sw, Dock.Right);
+                line.Children.Add(sw);
+                var state = Ui.T("", 13, Ui.Muted);
+                state.Margin = new Thickness(12, 0, 10, 0);
+                _sync.Add(() => state.Text = get() ? "Activé" : "Désactivé");
+                DockPanel.SetDock(state, Dock.Right);
+                line.Children.Add(state);
+            }
+            var text = new StackPanel();
+            text.Children.Add(Ui.T(title, 18, Ui.Text, FontWeights.SemiBold));
+            text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            line.Children.Add(text);
+            _panel.Children.Add(line);
         }
 
-        private static TextBlock Note(string text)
+        /// <summary>The overlay at its real size, smaller when the window is narrow.</summary>
+        private void Preview(OverlayCanvas view)
         {
-            return new TextBlock { Text = text, FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+            _preview = view;
+            _panel.Children.Add(new Border
+            {
+                Child = new Viewbox { Child = view, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly },
+                Background = Ui.Frozen(Color.FromRgb(0x3A, 0x46, 0x54)), Padding = new Thickness(16), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 12),
+            });
         }
 
-        private CheckBox Check(string text, bool value, Action<bool> set)
+        private StackPanel Card(string title, string help, Panel host = null)
         {
-            var c = new CheckBox { Content = text, IsChecked = value, Foreground = Ui.Text, FontSize = 13, Margin = new Thickness(0, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            c.Checked += (s, e) => set(true);
-            c.Unchecked += (s, e) => set(false);
-            return c;
+            var rows = new StackPanel();
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            head.Children.Add(Ui.T(title, 14, Ui.Text, FontWeights.SemiBold));
+            if (help != null) head.Children.Add(HelpMark(help));
+            rows.Children.Add(head);
+            var c = Ui.Card(rows, new Thickness(16, 12, 16, 12));
+            c.Margin = new Thickness(0, 0, 0, 12);
+            (host ?? _panel).Children.Add(c);
+            return rows;
         }
 
-        private UIElement SliderRow(string label, double min, double max, double value, Func<double, string> format, Action<double> set)
+        /// <summary>A setting: its name, its control, and what goes at the right end. Same columns everywhere.</summary>
+        private static void Row(Panel card, string label, string help, UIElement control, UIElement end)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var l = Ui.T(label, 12.5, Ui.Muted);
-            l.Width = 120;
-            DockPanel.SetDock(l, Dock.Left);
-            row.Children.Add(l);
-            var v = Ui.T(format(value), 12.5, Ui.Text);
-            v.Width = 70;
-            v.TextAlignment = TextAlignment.Right;
-            DockPanel.SetDock(v, Dock.Right);
-            row.Children.Add(v);
-            var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Max(min, Math.Min(max, value)), VerticalAlignment = VerticalAlignment.Center };
-            slider.ValueChanged += (s, e) => { v.Text = format(slider.Value); };
+            var g = new Grid { MinHeight = 34 };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 440 });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            name.Children.Add(Ui.T(label, 13, Ui.Text));
+            if (help != null) name.Children.Add(HelpMark(help));
+            g.Children.Add(name);
+            Grid.SetColumn(control, 1);
+            g.Children.Add(control);
+            if (end != null) { Grid.SetColumn(end, 2); g.Children.Add(end); }
+            card.Children.Add(g);
+        }
+
+        private static FrameworkElement HelpMark(string text)
+        {
+            var mark = new Border
+            {
+                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = Ui.Faint, BorderThickness = new Thickness(1), Background = Brushes.Transparent,
+                Margin = new Thickness(7, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Help,
+                Child = new TextBlock { Text = "?", FontSize = 10.5, Foreground = Ui.Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                ToolTip = new ToolTip { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = 12.5 } },
+            };
+            ToolTipService.SetInitialShowDelay(mark, 100);
+            ToolTipService.SetShowDuration(mark, 30000);
+            return mark;
+        }
+
+        private ToggleButton MakeSwitch(Func<bool> get, Action<bool> set)
+        {
+            var sw = new ToggleButton { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            sw.SetResourceReference(StyleProperty, "SwitchToggle");
+            sw.Click += (s, e) => set(sw.IsChecked == true);
+            _sync.Add(() => sw.IsChecked = get());
+            return sw;
+        }
+
+        private void SwitchRow(Panel card, string label, string help, Func<bool> get, Action<bool> set, UIElement extra = null, Action after = null)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            line.Children.Add(MakeSwitch(get, v => { set(v); Changed(false); if (after != null) after(); }));
+            if (extra != null) line.Children.Add(extra);
+            Row(card, label, help, line, null);
+        }
+
+        private void SliderRow(Panel card, string label, string help, double min, double max, Func<double> get, Action<double> set, Func<double, string> format, bool reference)
+        {
+            var value = Ui.T("", 13, Ui.Text);
+            value.Width = 90;
+            value.Margin = new Thickness(14, 0, 0, 0);
+            var slider = new Slider { Minimum = min, Maximum = max, VerticalAlignment = VerticalAlignment.Center };
+            slider.ValueChanged += (s, e) => value.Text = format(slider.Value);
             // Saved when the slider is released (or a key moves it), not at every pixel
-            slider.PreviewMouseUp += (s, e) => set(slider.Value);
-            slider.KeyUp += (s, e) => set(slider.Value);
-            row.Children.Add(slider);
-            return row;
+            slider.PreviewMouseUp += (s, e) => { set(slider.Value); Changed(reference); };
+            slider.KeyUp += (s, e) => { if (e.Key == Key.Tab) return; set(slider.Value); Changed(reference); };
+            _sync.Add(() =>
+            {
+                if (slider.IsMouseCaptureWithin) return;   // being dragged
+                slider.Value = Math.Max(min, Math.Min(max, get()));
+                value.Text = format(slider.Value);
+            });
+            Row(card, label, help, slider, value);
+        }
+
+        private static KeyValuePair<string, string> Option(string key, string text) { return new KeyValuePair<string, string>(key, text); }
+
+        private void ComboRow(Panel card, string label, string help, List<KeyValuePair<string, string>> options, Func<string> get, Action<string> set)
+        {
+            var cb = new ComboBox { Height = 28, FontSize = 13, MaxDropDownHeight = 400, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var o in options) cb.Items.Add(new ComboBoxItem { Content = o.Value, Tag = o.Key });
+            _sync.Add(() =>
+            {
+                if (cb.IsDropDownOpen) return;
+                string key = get();
+                cb.SelectedItem = cb.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == key) ?? cb.Items[0];
+            });
+            cb.SelectionChanged += (s, e) =>
+            {
+                var item = cb.SelectedItem as ComboBoxItem;
+                if (!_syncing && item != null) set((string)item.Tag);
+            };
+            Row(card, label, help, cb, null);
+        }
+
+        /// <summary>"Place on screen": how to do it only shows while doing it.</summary>
+        private void Place(Panel card, Func<bool> placing, Action<bool> place, string how = "Glissez-le à l'écran, la molette change sa taille.")
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            var b = Ui.SmallButton("");
+            var tip = Ui.T(how, 12.5, Ui.Amber);
+            tip.Margin = new Thickness(12, 0, 0, 0);
+            Action show = () =>
+            {
+                b.Content = placing() ? "Terminé" : "Placer à l'écran";
+                Ui.SetOn(b, placing());
+                tip.Visibility = placing() ? Visibility.Visible : Visibility.Collapsed;
+            };
+            b.Click += (s, e) => { place(!placing()); show(); };
+            _sync.Add(show);
+            line.Children.Add(b);
+            line.Children.Add(tip);
+            Row(card, "Position", null, line, null);
         }
     }
 }

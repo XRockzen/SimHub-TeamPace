@@ -44,6 +44,9 @@ namespace User.TeamPace
         private readonly List<Point> _a = new List<Point>(), _b = new List<Point>(), _c = new List<Point>(), _d = new List<Point>();
         private double _ppd = 1;
 
+        /// <summary>The page to show whatever the session, for the preview of the settings; -1: the one being driven.</summary>
+        public int PreviewPage = -1;
+
         public OverlayView()
         {
             Width = W; Height = H;
@@ -58,7 +61,7 @@ namespace User.TeamPace
             dc.DrawRoundedRectangle(bg, BorderPen, new Rect(0.5, 0.5, W - 1, H - 1), 10, 10);
             if (EditMode) dc.DrawRoundedRectangle(null, EditPen, new Rect(1, 1, W - 2, H - 2), 10, 10);
 
-            var page = (OverlayPage)Math.Max(0, OverlayService.CurrentPage);
+            var page = (OverlayPage)(PreviewPage >= 0 ? PreviewPage : Math.Max(0, OverlayService.CurrentPage));
             Header(dc, s, page);
             switch (page)
             {
@@ -106,7 +109,7 @@ namespace User.TeamPace
             double x = W - 12;
             for (int p = 3; p >= 0; p--)
             {
-                if (!s.Shows(OverlayService.Session, (OverlayPage)p)) continue;
+                if (PreviewPage < 0 && !s.Shows(OverlayService.Session, (OverlayPage)p)) continue;
                 bool on = p == (int)page;
                 double pw = on ? 14 : 4;
                 dc.DrawRoundedRectangle(on ? Text : Faint, null, new Rect(x - pw, 13, pw, 4), 2, 2);
@@ -359,7 +362,7 @@ namespace User.TeamPace
             bool demo = OverlayService.Demo && (race == null || race.Sim == null);
             if (!demo && (race == null || race.Sim == null || race.Error != null))
             {
-                Center(dc, race != null && race.Error != null ? race.Error : "Pas de plan de stratégie chargé : voir l'onglet Overlay.", Muted);
+                Center(dc, race != null && race.Error != null ? race.Error : "Pas de plan pour ce circuit : créez-en un dans l'onglet Stratégie.", Muted);
                 return;
             }
             int done = OverlayService.Lap - 1;

@@ -3,6 +3,19 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.9.0
+
+- **Onglet Overlay entièrement réorganisé.** Un menu à gauche (Bandeau, Pitwall, Cœur, Boutons du
+  volant) avec l'état de chacun, et un seul panneau à droite, toujours dans le même ordre :
+  interrupteur, aperçu, réglages.
+  - **Bandeau** : choisissez une page au-dessus de l'aperçu, il la montre et ses réglages
+    s'affichent dessous, avec les sessions où elle apparaît.
+  - **Boutons du volant** : les six actions sont réunies au même endroit.
+  - Le **pitwall** a son aperçu.
+  - Les explications sont passées dans des « ? » à survoler.
+  - Les curseurs suivent les changements faits à la molette ou au volant.
+  - Vos réglages et vos boutons sont conservés.
+
 ## 4.8.1
 
 - **Compatible avec la nouvelle version de SimHub.** La mise à jour de SimHub de décembre 2026

@@ -867,8 +867,8 @@ namespace User.TeamPace
                     return "Préparation : l'énergie d'abord, le plein à chaque arrêt et le complément au dernier. Glissez un arrêt (carré jaune) pour le déplacer ; glissez un pilote sur un relais, ou cliquez le relais. Chaque arrêt se règle sur sa carte : le niveau d'énergie voulu à la sortie des stands et les pneus.\n" +
                            "Analyse de course : une course réelle face au plan, puis toutes les voitures. Données mesurées : une valeur saisie passe en jaune ; effacez-la pour revenir à la mesure.";
                 case Screen.Overlay:
-                    return "Un seul overlay, discret, au-dessus du jeu : quatre pages (Télémétrie, Coaching, Course, Plan de travail) qu'on fait défiler avec les boutons du volant, associés dans la section « Boutons du volant » (Cliquer pour configurer).\n" +
-                           "« Placer l'overlay » le montre à l'écran : glissez-le, la molette change sa taille. Le jeu doit être en fenêtré ou en plein écran fenêtré.";
+                    return "À gauche, choisissez quoi régler : le bandeau, le pitwall, le cœur ou les boutons du volant. À droite, l'interrupteur, l'aperçu et les réglages ; les « ? » donnent le détail au survol.\n" +
+                           "Pour le bandeau, choisissez une page au-dessus de l'aperçu : ses réglages s'affichent dessous. Le jeu doit être en fenêtré ou en plein écran fenêtré.";
                 case Screen.Analysis:
                     if (_state.RaceTab)
                         return "Prévu / réel : le plan de l'équipe pour ce circuit face à la course ; un arrêt réel est aussi large que le temps qu'il a coûté. Les arrêts des autres voitures sont repérés au temps perdu (40 s ou plus) : LMU n'écrit ni leur énergie ni leurs pneus.\n" +
