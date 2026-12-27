@@ -188,7 +188,7 @@ namespace User.TeamPace
             {
                 Child = panel,
                 BorderBrush = d.Brush, BorderThickness = new Thickness(1),
-                Background = new SolidColorBrush(Color.FromArgb(30, d.Brush.Color.R, d.Brush.Color.G, d.Brush.Color.B)),
+                Background = Ui.Tint(d.Brush, 30),
                 CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0),
             };
         }
@@ -305,16 +305,16 @@ namespace User.TeamPace
                 var link = new TextBlock { Text = path[i].Crumb ?? "…", Style = (Style)FindResource("CrumbLink") };
                 link.MouseLeftButtonDown += (s, e) => { GoToCrumb(index); e.Handled = true; };
                 BreadcrumbPanel.Children.Add(link);
-                BreadcrumbPanel.Children.Add(new TextBlock { Text = "  ›  ", FontSize = 13, Foreground = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)) });
+                BreadcrumbPanel.Children.Add(new TextBlock { Text = "  ›  ", FontSize = 13, Foreground = Ui.Faint });
             }
             BreadcrumbPanel.Children.Add(new TextBlock { Text = _state.Crumb ?? title, FontSize = 13,
-                                                         Foreground = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)) });
+                                                         Foreground = Ui.Muted });
         }
 
         private void SetTopStatus(string text)
         {
             TxtTopStatus.Text = text ?? "";
-            TxtTopStatus.Foreground = TxtTopStatus.Text.StartsWith("⚠") ? Ui.Amber : Ui.Frozen(Color.FromArgb(0x99, 255, 255, 255));
+            TxtTopStatus.Foreground = TxtTopStatus.Text.StartsWith("⚠") ? Ui.Amber : Ui.Muted;
         }
 
         private void OpenAnalysis(DriverView driver, LmuSessionRecord session)
@@ -392,9 +392,9 @@ namespace User.TeamPace
         private static void SetTabActive(Button b, bool active)
         {
             b.BorderBrush = active
-                ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF2196F3"))
+                ? Ui.Accent
                 : Brushes.Transparent;
-            b.Foreground = active ? Brushes.White : new SolidColorBrush(Color.FromArgb(166, 255, 255, 255));
+            b.Foreground = active ? Brushes.White : Ui.Muted;
             b.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
@@ -583,7 +583,7 @@ namespace User.TeamPace
             int n = NotificationService.UnreadCount();
             BellBadge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
             TxtBellCount.Text = n > 99 ? "99+" : n.ToString();
-            BtnBell.ToolTip = n > 0 ? string.Format("{0} nouveauté(s) de l'équipe", n) : "Nouveautés de l'équipe";
+            BtnBell.ToolTip = n > 0 ? Fmt.Count(n, "nouveauté") + " de l'équipe" : "Nouveautés de l'équipe";
         }
 
         private void BtnBell_Click(object sender, RoutedEventArgs e)
@@ -608,7 +608,7 @@ namespace User.TeamPace
             BellList.Children.Clear();
             var all = NotificationService.All();
             int unread = all.FindAll(x => !x.Read).Count;
-            TxtBellTitle.Text = unread > 0 ? string.Format("Nouveautés  ·  {0} non lue(s)", unread) : "Nouveautés";
+            TxtBellTitle.Text = unread > 0 ? "Nouveautés  ·  " + unread + (unread > 1 ? " non lues" : " non lue") : "Nouveautés";
             if (all.Count == 0)
             {
                 BellList.Children.Add(new TextBlock { Text = "Rien de neuf pour l'instant.", Margin = new Thickness(14, 4, 14, 14), Foreground = Ui.Muted, FontSize = 13 });
@@ -635,12 +635,12 @@ namespace User.TeamPace
         {
             switch (kind)
             {
-                case "record":   return Color.FromRgb(0xEF, 0x8A, 0x63);
-                case "retaken":  return Color.FromRgb(0x5A, 0xA6, 0xEE);
+                case "record":   return Ui.Alert.Color;
+                case "retaken":  return Ui.Info.Color;
                 case "win":
-                case "podium":   return Color.FromRgb(0x66, 0xBB, 0x6A);
-                case "common":   return Color.FromRgb(0xFF, 0xC8, 0x57);
-                default:         return Color.FromRgb(0x9F, 0x8F, 0xEF);
+                case "podium":   return Ui.Green.Color;
+                case "common":   return Ui.Amber.Color;
+                default:         return Ui.Purple.Color;
             }
         }
 
@@ -653,7 +653,7 @@ namespace User.TeamPace
             var icon = new Border
             {
                 Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Ui.Frozen(IconColor(n.Kind)), VerticalAlignment = VerticalAlignment.Top,
-                Child = new TextBlock { Text = Icon(n.Kind), FontWeight = FontWeights.Bold, FontSize = 13, Foreground = Ui.Frozen(Color.FromRgb(0x22, 0x23, 0x28)),
+                Child = new TextBlock { Text = Icon(n.Kind), FontWeight = FontWeights.Bold, FontSize = 13, Foreground = Ui.Ink,
                                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             g.Children.Add(icon);
@@ -661,7 +661,7 @@ namespace User.TeamPace
             text.Children.Add(new TextBlock { Text = n.Title, FontSize = 13, Foreground = Ui.Text, TextWrapping = TextWrapping.Wrap });
             text.Children.Add(new TextBlock
             {
-                Text = (n.Detail ?? "") + "  ·  " + Ago(n.CreatedUtc), FontSize = 11.5, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
+                Text = (n.Detail ?? "") + "  ·  " + Ago(n.CreatedUtc), FontSize = 12, Foreground = Ui.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
             });
             Grid.SetColumn(text, 1);
             g.Children.Add(text);
@@ -673,7 +673,7 @@ namespace User.TeamPace
             var row = new Border
             {
                 Child = g, Padding = new Thickness(14, 9, 12, 9), Cursor = Cursors.Hand,
-                Background = inList && !n.Read ? Ui.Frozen(Color.FromArgb(18, 0x21, 0x96, 0xF3)) : Brushes.Transparent,
+                Background = inList && !n.Read ? Ui.AccentSoft : Brushes.Transparent,
                 BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1),
             };
             close.MouseLeftButtonDown += (s, e) =>
@@ -727,10 +727,10 @@ namespace User.TeamPace
             int rest = items.Count - shown;
             if (rest > 0)
             {
-                var more = new TextBlock { Text = string.Format("+ {0} autre(s) nouveauté(s) · ouvrir la liste", rest), FontSize = 13, Foreground = Ui.Link,
+                var more = new TextBlock { Text = "+ " + Fmt.Count(rest, "autre nouveauté") + " · ouvrir la liste", FontSize = 13, Foreground = Ui.Link,
                                            Margin = new Thickness(14, 10, 14, 10), Cursor = Cursors.Hand };
                 more.MouseLeftButtonDown += (s, e) => { ToastHost.Children.Clear(); BuildBellList(); BellPopup.IsOpen = true; };
-                AddToast(more, Color.FromRgb(0x5A, 0xA6, 0xEE));
+                AddToast(more, Ui.Info.Color);
             }
         }
 
@@ -738,8 +738,8 @@ namespace User.TeamPace
         {
             var toast = new Border
             {
-                Child = content, Background = Ui.Frozen(Color.FromRgb(0x2C, 0x2D, 0x33)),
-                BorderBrush = Ui.Frozen(accent), BorderThickness = new Thickness(4, 1, 1, 1), CornerRadius = new CornerRadius(6),
+                Child = content, Background = Ui.Popup,
+                BorderBrush = Ui.Frozen(accent), BorderThickness = new Thickness(4, 1, 1, 1), CornerRadius = new CornerRadius(8),
                 Margin = new Thickness(0, 0, 0, 8),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.5 },
             };
@@ -782,7 +782,7 @@ namespace User.TeamPace
             {
                 UpdateBanner.Visibility = Visibility.Visible;
                 UpdateButtons.Visibility = Visibility.Collapsed;
-                TxtUpdateTitle.Text = "✔ Mise à jour " + PluginUpdater.Format(PluginUpdater.PendingRestartVersion) + " installée";
+                TxtUpdateTitle.Text = "Mise à jour " + PluginUpdater.Format(PluginUpdater.PendingRestartVersion) + " installée";
                 TxtUpdateNotes.Text = "Redémarrez SimHub pour l'activer.";
                 return;
             }
@@ -795,7 +795,7 @@ namespace User.TeamPace
             UpdateBanner.Visibility  = Visibility.Visible;
             UpdateButtons.Visibility = Visibility.Visible;
             BtnUpdateInstall.IsEnabled = true;
-            TxtUpdateTitle.Text = string.Format("⬆ Mise à jour {0} disponible  (installée : {1})",
+            TxtUpdateTitle.Text = string.Format("Mise à jour {0} disponible  (installée : {1})",
                 PluginUpdater.Format(info.Version), PluginUpdater.Format(PluginUpdater.CurrentVersion));
             TxtUpdateNotes.Text = string.IsNullOrEmpty(info.Notes) ? "" : info.Notes.Replace("\r", "");
         }
@@ -886,7 +886,7 @@ namespace User.TeamPace
                         int mates   = LmuTeamSync.GetDrivers().Count - 1;
                         teamText = error != null
                             ? "Échec de l'envoi : " + error
-                            : string.Format("Envoyé à {0:HH:mm}  ·  {1} coéquipier(s){2}{3}", DateTime.Now, mates,
+                            : string.Format("Envoyé à {0:HH:mm}  ·  {1}{2}{3}", DateTime.Now, Fmt.Count(mates, "coéquipier"),
                                 updated > 0 ? string.Format(", {0} mis à jour", updated) : "",
                                 traces > 0 ? string.Format(", {0} relais de télémétrie reçus", traces) : "");
                     }
@@ -902,12 +902,12 @@ namespace User.TeamPace
 
                 Dispatcher.Invoke(() =>
                 {
-                    TxtLmuStatus.Text = string.Format("{0} session(s)", LmuSessionStore.GetSessionCount());
+                    TxtLmuStatus.Text = Fmt.Count(LmuSessionStore.GetSessionCount(), "session");
                     if (teamText != null) TxtTeamStatus.Text = teamText;
                     var parts = new List<string> { TxtLmuStatus.Text };
                     if (tele != null)
                         parts.Add(tele.Error != null ? "télémétrie : " + tele.Error
-                                : tele.Laps > 0 ? string.Format("{0} tour(s) de télémétrie extrait(s)", tele.Laps)
+                                : tele.Laps > 0 ? Fmt.Count(tele.Laps, "tour") + " de télémétrie en plus"
                                 : "télémétrie à jour");
                     if (LmuTeamSync.IsConfigured) parts.Add("équipe synchronisée");
                     else if (LmuTeamSync.Problem != null) parts.Add("⚠ équipe non synchronisée : dossier introuvable");

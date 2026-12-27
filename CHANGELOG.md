@@ -3,6 +3,19 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 4.14.0
+
+- **Tout le plugin suit désormais la même charte** : mêmes couleurs pour les mêmes sens, sept tailles de
+  texte au lieu de seize, textes et en-têtes les plus pâles rendus plus lisibles.
+- **Les nombres s'écrivent partout pareil** : un temps avec un point (1:53.712, +0.634), le reste avec une
+  virgule (3,05 L, 5,38 km). Les overlays suivent la même règle.
+- **Bilan et activité** : les mois ne se chevauchent plus sous le graphique, l'échelle part de 0 et va
+  jusqu'à une heure ronde.
+- **Carte du circuit** : les noms de virages ne se chevauchent plus et évitent le tracé.
+- **Textes plus simples** : vrais pluriels, « Abandon » au lieu de « DNF », « vous » dans les
+  notifications. Les explications sous les titres sont passées dans les « ? ».
+- **Guide de design** du plugin : [docs/GUIDE-DESIGN.md](docs/GUIDE-DESIGN.md).
+
 ## 4.13.0
 
 - **Le tracé d'un circuit au survol** : arrêtez la souris sur un nom de circuit, dans un tableau, dans une

@@ -50,7 +50,7 @@ namespace User.TeamPace
         /// <summary>The first displayed driver who took part.</summary>
         public int FirstDriver { get { return Array.FindIndex(Sessions, s => s != null); } }
 
-        /// <summary>The crew when the car was shared ("Amaury Marin 75 · Pascal Marin 51"), else null.</summary>
+        /// <summary>The crew when the car was shared ("Alex 75 · Sam 51"), else null.</summary>
         public string Crew
         {
             get

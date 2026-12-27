@@ -144,7 +144,7 @@ namespace User.TeamPace
 
         private void Band()
         {
-            Title("Bandeau", "Au-dessus du jeu pendant que vous roulez.", () => S.Enabled, v => S.Enabled = v);
+            Title("Bandeau", "S'affiche au-dessus du jeu pendant que vous roulez.", () => S.Enabled, v => S.Enabled = v);
 
             // The pages, above the preview: the one picked is previewed and set just below
             var tabs = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 8) };
@@ -154,9 +154,9 @@ namespace User.TeamPace
             {
                 var page = (OverlayPage)i;
                 var body = new StackPanel();
-                var name = Ui.T(OverlaySettings.PageName(page), 13.5, Ui.Text, FontWeights.SemiBold);
+                var name = Ui.T(OverlaySettings.PageName(page), 13, Ui.Text, FontWeights.SemiBold);
                 name.HorizontalAlignment = HorizontalAlignment.Center;
-                var where = Ui.T("", 11.5, Ui.Muted);
+                var where = Ui.T("", 12, Ui.Muted);
                 where.HorizontalAlignment = HorizontalAlignment.Center;
                 body.Children.Add(name);
                 body.Children.Add(where);
@@ -190,7 +190,7 @@ namespace User.TeamPace
                 S.Circuit = parts.Length == 2 ? parts[0] : null; S.ClassLabel = parts.Length == 2 ? parts[1] : null;
                 Changed(true);
             }, key => key.Split('|')[0]);
-            var status = new TextBlock { FontSize = 12.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var status = new TextBlock { FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             var reload = Ui.SmallButton("Recharger");
             reload.Margin = new Thickness(12, 0, 0, 0);
             reload.Click += (s, e) => OverlayService.RequestReference();
@@ -312,11 +312,11 @@ namespace User.TeamPace
 
         // ─── Heart rate ───────────────────────────────────────────────────────
 
-        private readonly TextBlock _heartStatus = new TextBlock { FontSize = 12.5, Foreground = Ui.Text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock _heartStatus = new TextBlock { FontSize = 12, Foreground = Ui.Text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
 
         private void HeartPanel()
         {
-            Title("Cœur", "Votre fréquence cardiaque, avec la montre Da Fit.", () => S.HeartEnabled, v => S.HeartEnabled = v);
+            Title("Cœur", "Votre fréquence cardiaque, mesurée par la montre Da Fit.", () => S.HeartEnabled, v => S.HeartEnabled = v);
             Preview(new HeartView());
             var c = Card("Montre", null);
             var old = _heartStatus.Parent as Panel;   // from the last time this panel was open
@@ -358,7 +358,7 @@ namespace User.TeamPace
             var line = new DockPanel { MinHeight = 34, Margin = new Thickness(0, 2, 0, 2) };
             var tile = new Border
             {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(5), Background = Ui.Selected, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+                Width = 26, Height = 26, CornerRadius = new CornerRadius(4), Background = Ui.Selected, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
                 Child = new TextBlock { Text = key, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Ui.Amber, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             DockPanel.SetDock(tile, Dock.Left);
@@ -386,7 +386,7 @@ namespace User.TeamPace
 
         // ─── Building blocks ──────────────────────────────────────────────────
 
-        private void Title(string title, string subtitle, Func<bool> get, Action<bool> set)
+        private void Title(string title, string help, Func<bool> get, Action<bool> set)
         {
             StackPanel end = null;
             if (get != null)
@@ -398,7 +398,7 @@ namespace User.TeamPace
                 end.Children.Add(state);
                 end.Children.Add(MakeSwitch(get, v => { set(v); Changed(false); }));
             }
-            _panel.Children.Add(Ui.PanelTitle(title, subtitle, end));
+            _panel.Children.Add(Ui.PanelTitle(title, null, end, help));
         }
 
         /// <summary>The overlay at its real size, smaller when the window is narrow.</summary>
@@ -408,7 +408,7 @@ namespace User.TeamPace
             _panel.Children.Add(new Border
             {
                 Child = new Viewbox { Child = view, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly },
-                Background = Ui.Frozen(Color.FromRgb(0x3A, 0x46, 0x54)), Padding = new Thickness(16), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 12),
+                Background = Ui.Scene, Padding = new Thickness(16), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 12),
             });
         }
 
@@ -481,7 +481,7 @@ namespace User.TeamPace
         {
             var line = new StackPanel { Orientation = Orientation.Horizontal };
             var b = Ui.SmallButton("");
-            var tip = Ui.T(how, 12.5, Ui.Amber);
+            var tip = Ui.T(how, 12, Ui.Amber);
             tip.Margin = new Thickness(12, 0, 0, 0);
             Action show = () =>
             {

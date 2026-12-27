@@ -175,13 +175,13 @@ namespace User.TeamPace
             var head = new DockPanel();
             if (o != null)
             {
-                var km = Ui.T(string.Format(CultureInfo.GetCultureInfo("fr-FR"), "{0:0.00} km", o.Length / 1000), 12.5, Ui.Muted);
+                var km = Ui.T(string.Format(Fmt.Fr, "{0:0.00} km", o.Length / 1000), 12, Ui.Muted);
                 DockPanel.SetDock(km, Dock.Right);
                 head.Children.Add(km);
             }
             head.Children.Add(Ui.T(Circuits.Name(circuit), 14, Ui.Text, FontWeights.SemiBold));
             box.Children.Add(head);
-            var full = Ui.T(circuit, 11.5, Ui.Faint);
+            var full = Ui.T(circuit, 12, Ui.Faint);
             full.TextWrapping = TextWrapping.Wrap;
             box.Children.Add(full);
             if (o != null)
@@ -208,10 +208,10 @@ namespace User.TeamPace
         private static ControlTemplate Frame()
         {
             var b = new FrameworkElementFactory(typeof(Border));
-            b.SetValue(Border.BackgroundProperty, Ui.Frozen(Color.FromRgb(0x1B, 0x1C, 0x21)));
-            b.SetValue(Border.BorderBrushProperty, Ui.Frozen(Color.FromRgb(0x4A, 0x4C, 0x55)));
+            b.SetValue(Border.BackgroundProperty, Ui.Popup);
+            b.SetValue(Border.BorderBrushProperty, Ui.PopupEdge);
             b.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            b.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+            b.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             b.SetValue(Border.PaddingProperty, new Thickness(14, 10, 14, 12));
             b.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
             return new ControlTemplate(typeof(ToolTip)) { VisualTree = b };
@@ -222,10 +222,10 @@ namespace User.TeamPace
         private class Map : FrameworkElement
         {
             public const double W = 300, H = 200;
-            private static readonly Pen Other = Line(Color.FromArgb(85, 255, 255, 255), 2.2);
-            private static readonly Pen Road = Line(Color.FromRgb(0x4D, 0xA3, 0xF5), 3.4);
-            private static readonly Pen Own = Line(Color.FromRgb(0xFF, 0xC8, 0x57), 3.8);
-            private static readonly Pen Ring = Line(Color.FromRgb(0xFF, 0xC8, 0x57), 1.4);
+            private static readonly Pen Other = Line(Ui.Axis.Color, 2.2);
+            private static readonly Pen Road = Line(Ui.Info.Color, 3.4);
+            private static readonly Pen Own = Line(Ui.Amber.Color, 3.8);
+            private static readonly Pen Ring = Line(Ui.Amber.Color, 1.4);
             private static readonly Pen Start = Line(Colors.White, 2.6);
 
             private readonly Outline _o;

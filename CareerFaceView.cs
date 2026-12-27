@@ -91,7 +91,7 @@ namespace User.TeamPace
             var byKey = new Dictionary<string, Line>();
             for (int i = 0; i < _drivers.Count; i++)
             {
-                foreach (var r in CareerColumn.BuildCircuitRows(_drivers[i].Sessions))
+                foreach (var r in CareerStats.BuildCircuitRows(_drivers[i].Sessions))
                 {
                     Line l;
                     if (!byKey.TryGetValue(r.Key, out l))
@@ -132,7 +132,7 @@ namespace User.TeamPace
         private void BuildFilter()
         {
             var colours = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var l in _lines) colours[l.ClassLabel] = l.ClassBg ?? "#555555";
+            foreach (var l in _lines) colours[l.ClassLabel] = l.ClassBg ?? Tags.Unknown;
             _classes.IntersectWith(colours.Keys);
             if (colours.Count < 2) return;
             _filter.Children.Add(Ui.MenuLine());
@@ -179,7 +179,7 @@ namespace User.TeamPace
         {
             var g = _table.NewRow();
             DriverTable.Place(g, DriverTable.Circuit(l.Circuit, out l.Name), 0);
-            DriverTable.Place(g, Ui.Badge(l.ClassLabel, l.ClassBg ?? "#555555"), 1);
+            DriverTable.Place(g, Ui.Badge(l.ClassLabel, l.ClassBg ?? Tags.Unknown), 1);
             for (int i = 0; i < _drivers.Count; i++)
             {
                 var r = l.Cells[i];
@@ -188,10 +188,10 @@ namespace User.TeamPace
                 var time = DriverTable.Time(r.BestLap, r.BestTicks, l.Best, l.Timed);
                 time.ToolTip = string.Format("{0}  ·  {1}  ·  {2} de roulage", r.Voiture, r.Date, r.TotalTime);
                 DriverTable.Place(g, time, col);
-                var car = Ui.T(r.Voiture, 12.5, Ui.Muted);
+                var car = Ui.T(r.Voiture, 12, Ui.Muted);
                 car.ToolTip = r.Voiture;
                 DriverTable.Place(g, car, col + 1);
-                DriverTable.Place(g, Ui.T(r.TotalTime, 12.5, Ui.Muted), col + 2);
+                DriverTable.Place(g, Ui.T(r.TotalTime, 12, Ui.Muted), col + 2);
             }
 
             var row = new Border { Child = g, Background = Brushes.Transparent, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand };
@@ -253,16 +253,16 @@ namespace User.TeamPace
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
             foreach (var n in names) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(26) });
-            for (int k = 0; k < names.Count; k++) Cell(g, Ui.T(names[k], 12, Ui.Faint), 0, k + 1);
+            for (int k = 0; k < names.Count; k++) Cell(g, Ui.T(names[k], 12, Ui.Muted), 0, k + 1);
             for (int i = 0; i < _drivers.Count; i++)
             {
                 g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
                 var line = new Border { BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 1, 0, 0) };
                 Grid.SetColumnSpan(line, names.Count + 1);
                 Cell(g, line, i + 1, 0);
-                Cell(g, Ui.T(_drivers[i].Name, 13.5, Ui.Light(_drivers[i].Brush), FontWeights.SemiBold), i + 1, 0);
+                Cell(g, Ui.T(_drivers[i].Name, 13, Ui.Light(_drivers[i].Brush), FontWeights.SemiBold), i + 1, 0);
                 var values = Figures(i);
-                for (int k = 0; k < names.Count; k++) Cell(g, Ui.T(values[k], 17, Ui.Text, FontWeights.SemiBold), i + 1, k + 1);
+                for (int k = 0; k < names.Count; k++) Cell(g, Ui.T(values[k], 16, Ui.Text, FontWeights.SemiBold), i + 1, k + 1);
             }
             host.Children.Add(g);
         }
@@ -280,7 +280,7 @@ namespace User.TeamPace
             foreach (var s in _drivers[driver].Sessions)
             {
                 laps += s.TotalLaps;
-                driving = driving + CareerColumn.SessionDuration(s);
+                driving = driving + CareerStats.SessionDuration(s);
                 if (!s.IsRace) continue;
                 races++;
                 if (s.IsFinished)
@@ -312,7 +312,7 @@ namespace User.TeamPace
             var totals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in _drivers)
             {
-                var act = CareerColumn.BuildActivity(d.Sessions);
+                var act = CareerStats.BuildActivity(d.Sessions);
                 acts.Add(act);
                 foreach (var a in act)
                 {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -48,7 +48,7 @@ namespace User.TeamPace
             public override string ToString() { return Text; }
         }
 
-        private static readonly string[] ExtraColors = { "#FFFFC857", "#FFEC6FAD", "#FF4DD0E1", "#FFB0BEC5" };
+        private static readonly string[] ExtraColors = { Ui.Series[4].ToString(), Ui.Series[7].ToString(), Ui.Series[6].ToString(), Ui.Series[11].ToString() };
         private static readonly HashSet<TeleChannel> VisibleNormal = new HashSet<TeleChannel>(TelemetryChart.Channels);
         // Under the large map there is room for fewer curves: the pedals, speed and gap first
         private static readonly HashSet<TeleChannel> VisibleLarge = new HashSet<TeleChannel>
@@ -69,12 +69,12 @@ namespace User.TeamPace
         private readonly TrackMap _map = new TrackMap();
         private readonly Border _mapHost = new Border
         {
-            Background = Ui.Panel, CornerRadius = new CornerRadius(7),
+            Background = Ui.Panel, CornerRadius = new CornerRadius(8),
             Padding = new Thickness(4),
         };
         private readonly TextBlock _mapHint = new TextBlock
         {
-            FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromArgb(128, 255, 255, 255)),
+            FontSize = 12, Foreground = Ui.Faint,
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         };
         private readonly Grid _center = new Grid();
@@ -89,7 +89,7 @@ namespace User.TeamPace
         private readonly List<Border> _cornerRows = new List<Border>();
         private readonly TextBlock _empty = new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap, Opacity = 0.6, FontStyle = FontStyles.Italic,
+            TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Ui.Muted,
             Margin = new Thickness(0, 30, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 560,
             TextAlignment = TextAlignment.Center,
         };
@@ -568,7 +568,7 @@ namespace User.TeamPace
                 grid.Children.Add(new TextBlock
                 {
                     Text = string.Format(Inv, "{0}  {1}  {2:0}°", c.Name, c.Left ? "gauche" : "droite", c.Angle),
-                    FontSize = 12, Foreground = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)),
+                    FontSize = 12, Foreground = Ui.Text,
                 });
                 int col = 1;
                 double tr = refSlot.Trace.TimeAt(b) - refSlot.Trace.TimeAt(a);
@@ -585,9 +585,9 @@ namespace User.TeamPace
                         double to = o.Trace.TimeAt(b) - o.Trace.TimeAt(a);
                         double gap = to - tr;
                         cell.Text = double.IsNaN(gap) ? "—" : string.Format(Inv, "{0}{1:0.00}", gap >= 0 ? "+" : "−", Math.Abs(gap));
-                        cell.Foreground = new SolidColorBrush(double.IsNaN(gap) ? Color.FromArgb(120, 255, 255, 255)
-                                          : gap > 0.02 ? Color.FromRgb(0xEF, 0x9A, 0x9A)
-                                          : gap < -0.02 ? Color.FromRgb(0x66, 0xBB, 0x6A) : Color.FromArgb(200, 255, 255, 255));
+                        cell.Foreground = new SolidColorBrush(double.IsNaN(gap) ? Ui.Faint.Color
+                                          : gap > 0.02 ? Ui.Red.Color
+                                          : gap < -0.02 ? Ui.Green.Color : Ui.Text.Color);
                         cell.ToolTip = o.Driver.Name + " · T" + o.Lap.LapNum;
                     }
                     Grid.SetColumn(cell, col++);
@@ -611,7 +611,7 @@ namespace User.TeamPace
         {
             var current = double.IsNaN(dist) || _model == null ? null : _model.CornerAt(dist);
             foreach (var row in _cornerRows)
-                row.Background = row.Tag == current ? new SolidColorBrush(Color.FromArgb(36, 255, 200, 87)) : Brushes.Transparent;
+                row.Background = row.Tag == current ? Ui.Selected : Brushes.Transparent;
         }
 
         // ─── The laps, and the values under the mouse ─────────────────────────
@@ -639,12 +639,12 @@ namespace User.TeamPace
             _add.Visibility = _slots.Count < MaxSlots ? Visibility.Visible : Visibility.Collapsed;
 
             _readout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var bg = new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7) };
+            var bg = new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(8) };
             Grid.SetColumnSpan(bg, Heads.Length + 2);
             _readout.Children.Add(bg);
             _where = Ui.T("", 12, Ui.Muted);
             AddCell(_where, 0, 0);
-            for (int c = 0; c < Heads.Length; c++) AddCell(Right(Ui.T(Heads[c], 12, Ui.Faint)), 0, c + 1);
+            for (int c = 0; c < Heads.Length; c++) AddCell(Right(Ui.T(Heads[c], 12, Ui.Muted)), 0, c + 1);
 
             int row = 1;
             foreach (var slot in _slots)
@@ -653,7 +653,7 @@ namespace User.TeamPace
                 _readout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 AddCell(NameOf(s), row, 0);
                 var vals = new TextBlock[Heads.Length];
-                for (int k = 0; k < Heads.Length; k++) AddCell(Right(vals[k] = Ui.T("", 15, Ui.Text, FontWeights.SemiBold)), row, k + 1);
+                for (int k = 0; k < Heads.Length; k++) AddCell(Right(vals[k] = Ui.T("", 14, Ui.Text, FontWeights.SemiBold)), row, k + 1);
                 _values[s] = vals;
                 if (_slots.Count > 1)
                 {
@@ -726,9 +726,9 @@ namespace User.TeamPace
                     vals[2] = t.Gear[i] < 0 ? "R" : t.Gear[i] == 0 ? "N" : t.Gear[i].ToString(Inv);
                     vals[3] = string.Format(Inv, "{0:0} %", t.Throttle[i]);
                     vals[4] = string.Format(Inv, "{0:0} %", t.Brake[i]);
-                    vals[5] = string.Format(Inv, "{0:+0;-0;0} %", t.Steer[i]);
+                    vals[5] = string.Format(Inv, "{0:+0;−0;0} %", t.Steer[i]);
                     vals[6] = string.Format(Inv, "{0:0}", t.Rpm[i]);
-                    if (t.HasLateral) vals[7] = string.Format(Inv, "{0:0.0} m {1}", Math.Abs(t.Lateral[i]), t.Lateral[i] > 0 ? "dr." : "g.");
+                    if (t.HasLateral) vals[7] = string.Format(Fmt.Fr, "{0:0.0} m {1}", Math.Abs(t.Lateral[i]), t.Lateral[i] > 0 ? "dr." : "g.");
                     if (s.Heart != null && !float.IsNaN(s.Heart[i])) vals[8] = string.Format(Inv, "♥ {0:0}", s.Heart[i]);
                 }
                 else if (t != null && !cursor)

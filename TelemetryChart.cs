@@ -212,15 +212,15 @@ namespace User.TeamPace
 
         // ─── Drawing ──────────────────────────────────────────────────────────
 
-        private static readonly Brush PanelBg   = Frozen(Color.FromArgb(10, 255, 255, 255));
-        private static readonly Brush TextBrush = Frozen(Color.FromArgb(150, 255, 255, 255));
-        private static readonly Brush TitleBrush = Frozen(Color.FromArgb(200, 255, 255, 255));
-        private static readonly Pen   GridPen   = FrozenPen(Color.FromArgb(26, 255, 255, 255), 1);
-        private static readonly Pen   ZeroPen   = FrozenPen(Color.FromArgb(70, 255, 255, 255), 1);
-        private static readonly Pen   CursorPen = FrozenPen(Color.FromArgb(200, 255, 255, 255), 1);
+        private static readonly Brush PanelBg   = Ui.Panel;
+        private static readonly Brush TextBrush = Ui.Muted;
+        private static readonly Brush TitleBrush = Ui.Text;
+        private static readonly Pen   GridPen   = FrozenPen(Ui.GridLine.Color, 1);
+        private static readonly Pen   ZeroPen   = FrozenPen(Ui.Axis.Color, 1);
+        private static readonly Pen   CursorPen = FrozenPen(Ui.Text.Color, 1);
         private static readonly Typeface Face   = new Typeface("Segoe UI");
-        private static readonly Brush CornerBg    = Frozen(Color.FromArgb(9, 255, 255, 255));
-        private static readonly Brush CornerBrush = Frozen(Color.FromArgb(170, 255, 200, 87));
+        private static readonly Brush CornerBg    = Ui.Panel;
+        private static readonly Brush CornerBrush = Ui.Amber;
 
         private void DrawTraces(DrawingContext dc)
         {
@@ -256,7 +256,7 @@ namespace User.TeamPace
                 for (int k = _traces.Count - 1; k >= 0; k--) DrawSeries(dc, _traces[k], c, r, lo, hi);
                 dc.Pop();
 
-                Text(dc, Title(c), r.Left + 6, r.Top + 8, TextAlignment.Left, TitleBrush, 11.5);
+                Text(dc, Title(c), r.Left + 6, r.Top + 8, TextAlignment.Left, TitleBrush, 12);
             }
 
             // Corner names above the panels, corner spans shaded lightly
@@ -283,7 +283,7 @@ namespace User.TeamPace
                 {
                     double x = X(d);
                     dc.DrawLine(GridPen, new Point(x, MT), new Point(x, last.Bottom));
-                    Text(dc, d >= 1000 ? (d / 1000).ToString(step < 1000 ? "0.0#" : "0", CultureInfo.InvariantCulture) + " km"
+                    Text(dc, d >= 1000 ? (d / 1000).ToString(step < 1000 ? "0.0#" : "0", Fmt.Fr) + " km"
                                        : d.ToString("0", CultureInfo.InvariantCulture) + " m",
                          x, last.Bottom + 10, TextAlignment.Center, TextBrush, 11);
                 }
@@ -355,10 +355,10 @@ namespace User.TeamPace
         {
             switch (c)
             {
-                case TeleChannel.Delta: return (v > 0 ? "+" : "") + v.ToString("0.00", CultureInfo.InvariantCulture);
+                case TeleChannel.Delta: return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.Abs(v).ToString("0.00", CultureInfo.InvariantCulture);
                 case TeleChannel.Gear:  return Math.Round(v).ToString(CultureInfo.InvariantCulture);
-                case TeleChannel.Rpm:   return (v / 1000).ToString("0.#", CultureInfo.InvariantCulture) + "k";
-                default:                return Math.Round(v).ToString(CultureInfo.InvariantCulture);
+                case TeleChannel.Rpm:   return (v / 1000).ToString("0.#", Fmt.Fr) + "k";
+                default:                return Math.Round(v).ToString("0;−0", CultureInfo.InvariantCulture);
             }
         }
 

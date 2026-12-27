@@ -16,8 +16,8 @@ namespace User.TeamPace
     internal class RaceReviewView : StackPanel
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-        private static readonly Brush StopBrush = Ui.Frozen(Color.FromRgb(0xFF, 0xC8, 0x57));
-        private static readonly Brush Late = Ui.Frozen(Color.FromRgb(0xEF, 0x53, 0x50));
+        private static readonly Brush StopBrush = Ui.Amber;
+        private static readonly Brush Late = Ui.Alert;
 
         private readonly List<DriverView> _drivers;
         private readonly StrategyPlan _plan;
@@ -120,7 +120,7 @@ namespace User.TeamPace
             for (int k = 0; k < names.Length; k++)
             {
                 var name = names[k];
-                var text = Ui.T(name, 13.5, Ui.Text, FontWeights.SemiBold);
+                var text = Ui.T(name, 13, Ui.Text, FontWeights.SemiBold);
                 text.HorizontalAlignment = HorizontalAlignment.Center;
                 var tab = new RadioButton { Content = text, GroupName = "RaceReviewPages", IsChecked = name == _page, Margin = new Thickness(k == 0 ? 0 : 3, 0, k == names.Length - 1 ? 0 : 3, 0) };
                 tab.SetResourceReference(StyleProperty, "PageTab");
@@ -150,10 +150,10 @@ namespace User.TeamPace
             Func<string, string, string, double, string, UIElement> pair = (label, planned, real, delta, tip) =>
             {
                 var p = new StackPanel { ToolTip = tip };
-                p.Children.Add(Ui.T(label, 11, Ui.Muted));
-                var v = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Ui.Text };
+                p.Children.Add(Ui.T(label, 12, Ui.Muted));
+                var v = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = Ui.Text };
                 v.Inlines.Add(new System.Windows.Documents.Run(sim != null ? planned + " / " + real : real));
-                bool worse = label == "TOURS" ? delta < 0 : delta > 0;
+                bool worse = label == "Tours" ? delta < 0 : delta > 0;
                 if (sim != null && Math.Abs(delta) > 0.001)
                     v.Inlines.Add(new System.Windows.Documents.Run("  " + (delta > 0 ? "+" : "−") + DeltaText(label, Math.Abs(delta))) { FontSize = 13, Foreground = worse ? Ui.Red : Ui.Green });
                 p.Children.Add(v);
@@ -162,15 +162,15 @@ namespace User.TeamPace
             };
             string pr = sim != null ? "prévu / réel" : null;
             int planLaps = sim != null ? sim.Laps : 0;
-            kpis.Children.Add(pair("TOURS", planLaps.ToString(), r.Run.Laps.ToString(), sim != null ? r.Run.Laps - planLaps : 0, pr));
-            kpis.Children.Add(pair("ARRÊTS", sim != null ? sim.Stops.Count.ToString() : "", r.Stops.Count.ToString(), sim != null ? r.Stops.Count - sim.Stops.Count : 0, pr));
-            kpis.Children.Add(pair("AUX STANDS", sim != null ? Duration(sim.PitLoss) : "", Duration(r.Run.PitLoss), sim != null ? r.Run.PitLoss - sim.PitLoss : 0, pr));
+            kpis.Children.Add(pair("Tours", planLaps.ToString(), r.Run.Laps.ToString(), sim != null ? r.Run.Laps - planLaps : 0, pr));
+            kpis.Children.Add(pair("Arrêts", sim != null ? sim.Stops.Count.ToString() : "", r.Stops.Count.ToString(), sim != null ? r.Stops.Count - sim.Stops.Count : 0, pr));
+            kpis.Children.Add(pair("Aux stands", sim != null ? Duration(sim.PitLoss) : "", Duration(r.Run.PitLoss), sim != null ? r.Run.PitLoss - sim.PitLoss : 0, pr));
             double planPace = sim != null && sim.Laps > 0 ? (sim.Finish - sim.PitLoss) / sim.Laps : 0;
-            kpis.Children.Add(pair("RYTHME", sim != null ? Fmt.LapSec(planPace) : "", Fmt.LapSec(r.Run.Pace), sim != null ? r.Run.Pace - planPace : 0, pr));
+            kpis.Children.Add(pair("Rythme", sim != null ? Fmt.LapSec(planPace) : "", Fmt.LapSec(r.Run.Pace), sim != null ? r.Run.Pace - planPace : 0, pr));
 
             var drv = new StackPanel();
-            drv.Children.Add(Ui.T("TOURS PAR PILOTE", 11, Ui.Muted));
-            var line = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0) };
+            drv.Children.Add(Ui.T("Tours par pilote", 12, Ui.Muted));
+            var line = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0) };
             foreach (var kv in r.LapsByDriver)
             {
                 var d = DriverByName(kv.Key);
@@ -190,8 +190,8 @@ namespace User.TeamPace
 
         private static string DeltaText(string label, double v)
         {
-            if (label == "AUX STANDS") return Duration(v);
-            if (label == "RYTHME") return v.ToString("0.00", Inv);
+            if (label == "Aux stands") return Duration(v);
+            if (label == "Rythme") return v.ToString("0.00", Inv);
             return v.ToString("0", Inv);
         }
 
@@ -206,14 +206,14 @@ namespace User.TeamPace
             if (sim != null) legend.Children.Add(Swatch(Late, "hors plan ou trop long"));
             DockPanel.SetDock(legend, Dock.Right);
             head.Children.Add(legend);
-            head.Children.Add(Ui.T(sim != null ? "Prévu / réel" + (_plan != null && !string.IsNullOrEmpty(_plan.Id) ? "  ·  " + _plan.Id : "") : "Relais et arrêts", 14.5, Ui.Text, FontWeights.SemiBold));
+            head.Children.Add(Ui.T(sim != null ? "Prévu / réel" + (_plan != null && !string.IsNullOrEmpty(_plan.Id) ? "  ·  " + _plan.Id : "") : "Relais et arrêts", 14, Ui.Text, FontWeights.SemiBold));
             p.Children.Add(head);
             double total = Math.Max(r.Finish, sim != null ? sim.Finish : 0);
 
             Func<string, Grid, UIElement> row = (label, bar) =>
             {
                 var d = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-                var l = Ui.T(label, 12.5, Ui.Muted);
+                var l = Ui.T(label, 12, Ui.Muted);
                 l.Width = 56;
                 DockPanel.SetDock(l, Dock.Left);
                 d.Children.Add(l);
@@ -297,7 +297,7 @@ namespace User.TeamPace
             var names = new[] { "Arrêt", "Prévu", "Réel", "Écart", "Constat" };
             for (int i = 0; i < names.Length; i++)
             {
-                var t = Ui.T(names[i], 12, Ui.Faint);
+                var t = Ui.T(names[i], 12, Ui.Muted);
                 t.Margin = new Thickness(10, 0, 10, 0);
                 if (i == 3) t.HorizontalAlignment = HorizontalAlignment.Right;
                 Grid.SetColumn(t, i);
@@ -310,7 +310,7 @@ namespace User.TeamPace
                 var planned = row.Planned != null
                     ? string.Format(Inv, "T{0} · {1} · {2} · {3} · +{4:0} s", row.Planned.Lap, Clock(row.Planned.At),
                         string.Format(Inv, "{0:0} {1}", row.Planned.Level, _energy ? "%" : "L"),
-                        row.Planned.Tyres == 0 ? "0 pneu" : row.Planned.Tyres + " pneus", row.Planned.Lost)
+                        row.Planned.Tyres == 0 ? "aucun pneu" : Fmt.Count(row.Planned.Tyres, "pneu"), row.Planned.Lost)
                     : "—";
                 var real = row.Real != null ? StrategyReview.Describe(row.Real, Clock) : "—";
                 if (row.Real != null && row.Real.Pit != null && row.Real.Pit.LaneSec > 0)
@@ -320,7 +320,7 @@ namespace User.TeamPace
                 {
                     row.PlannedIndex >= 0 ? (row.PlannedIndex + first).ToString() : "+",
                     planned, real,
-                    string.Format(Inv, "{0}{1:0} s", row.Delta >= 0 ? "+" : "−", Math.Abs(row.Delta)),
+                    string.Format(Inv, "{0:+0;−0;0} s", row.Delta),
                     row.Verdict,
                 };
                 for (int i = 0; i < cells.Length; i++)
@@ -335,7 +335,7 @@ namespace User.TeamPace
                 table.Children.Add(new Border
                 {
                     Child = g, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1),
-                    Background = row.Mood < 0 ? Ui.Frozen(Color.FromArgb(26, 0xEF, 0x53, 0x50)) : Brushes.Transparent,
+                    Background = row.Mood < 0 ? Ui.AlertSoft : Brushes.Transparent,
                 });
             }
             return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(8), Child = table, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Top };
@@ -344,15 +344,15 @@ namespace User.TeamPace
         private UIElement Verdict(StrategyEngine.Simulation sim, StrategyReview r)
         {
             var p = new StackPanel();
-            p.Children.Add(Ui.T("Bilan", 14.5, Ui.Text, FontWeights.SemiBold));
-            Action<string, Brush> say = (text, color) => p.Children.Add(new TextBlock { Text = text, FontSize = 13.5, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+            p.Children.Add(Ui.T("Bilan", 14, Ui.Text, FontWeights.SemiBold));
+            Action<string, Brush> say = (text, color) => p.Children.Add(new TextBlock { Text = text, FontSize = 13, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
             double pace = r.Run.Pace > 0 ? r.Run.Pace : 100;
             int missing = sim.Laps - r.Run.Laps;
             var causes = new List<string>();
             foreach (var u in r.Rows.Where(x => x.PlannedIndex < 0 && x.Real != null))
-                causes.Add(string.Format(Inv, "arrêt imprévu au tour {0} (≈ {1:0.0} t)", u.Real.Lap, u.Real.Loss / pace));
+                causes.Add(string.Format(Fmt.Fr, "arrêt imprévu au tour {0} (≈ {1:0.0} tours)", u.Real.Lap, u.Real.Loss / pace));
             foreach (var o in r.Rows.Where(x => x.PlannedIndex >= 0 && x.Real != null && x.Delta > 20))
-                causes.Add(string.Format(Inv, "arrêt {0} trop long (≈ {1:0.0} t)", o.PlannedIndex + sim.FirstStop, o.Delta / pace));
+                causes.Add(string.Format(Fmt.Fr, "arrêt {0} trop long (≈ {1:0.0} tours)", o.PlannedIndex + sim.FirstStop, o.Delta / pace));
             if (missing > 0) say(string.Format("−{0} tour{1} sur le plan{2}", missing, missing > 1 ? "s" : "", causes.Count > 0 ? " : " + string.Join(", ", causes) + "." : "."), Ui.Text);
             else if (missing < 0) say(string.Format("+{0} tour{1} sur le plan.", -missing, missing < -1 ? "s" : ""), Ui.Green);
             else say("Le nombre de tours prévu est tenu.", Ui.Green);
@@ -380,8 +380,7 @@ namespace User.TeamPace
             TimeSpan start;
             if (_plan != null && StrategyPlan.TryClock(_plan.StartClock, out start))
                 return (start + TimeSpan.FromSeconds(raceSec)).ToString(@"hh\:mm");
-            var t = TimeSpan.FromSeconds(Math.Max(0, raceSec));
-            return string.Format("{0}h{1:00}", (int)t.TotalHours, t.Minutes);
+            return Fmt.RaceTime(raceSec);
         }
 
         public static string Duration(double sec)

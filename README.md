@@ -108,7 +108,7 @@ ajouté à votre Drive. Sur [drive.google.com](https://drive.google.com) :
 
 ### 3.4 Indiquer le dossier dans TeamPace (chaque pilote)
 
-Dans TeamPace, cliquez sur **📁 Choisir…** et sélectionnez le dossier d'équipe dans le lecteur
+Dans TeamPace, cliquez sur **Choisir…** et sélectionnez le dossier d'équipe dans le lecteur
 Google Drive :
 
 ![Choisir le dossier d'équipe](docs/images/drive-4-choisir-dossier.svg)
@@ -118,7 +118,7 @@ La synchronisation démarre aussitôt. Le dossier choisi s'affiche dans les **�
 ![Réglages d'équipe dans TeamPace](docs/images/04-dossier-equipe.png)
 
 1. **Dossier équipe** : le dossier partagé sélectionné.
-2. **📁 Choisir…** : pour le changer.
+2. **Choisir…** : pour le changer.
 3. **⟳ Tout mettre à jour**, en haut à droite : force l'échange tout de suite. Sinon, c'est
    automatique (au démarrage de SimHub, à la fin de chaque session et à la fermeture).
 4. **Pilotes affichés** : vous et les coéquipiers ajoutés (voir ci-dessous).
@@ -183,7 +183,7 @@ garder que les derniers mois, faites glisser la barre entre les deux pour décal
 double-cliquez dessus pour revoir tout l'historique. Tous les pilotes suivent la même période, avec
 une échelle commune qui s'adapte à elle.
 
-![Bilan et activité, un circuit choisi](docs/images/19-activite-periode.png)
+![Bilan et activité](docs/images/19-activite-periode.png)
 
 ### Page circuit : progression
 
@@ -555,7 +555,7 @@ le chiffre rouge compte celles que vous n'avez pas encore lues.
 
 Les nouveautés s'accumulent tant que vous ne les avez pas vues, même SimHub fermé ou le plugin pas
 ouvert. Un clic ouvre ce dont il s'agit (la session, le circuit) ; **✕** supprime ;
-**tout marquer comme lu** vide le compteur. Pendant que SimHub tourne, l'équipe est consultée toutes
+**Tout marquer comme lu** vide le compteur. Pendant que SimHub tourne, l'équipe est consultée toutes
 les 5 minutes.
 
 ## 8. Mises à jour
@@ -581,11 +581,13 @@ administrateur. Le lien **Vérifier les mises à jour**, en bas à droite du plu
 | Un coéquipier n'apparaît pas dans « + Ajouter un pilote… » | Il doit avoir choisi le même dossier d'équipe et lancé SimHub au moins une fois. Cliquez ensuite sur **⟳ Tout mettre à jour**. |
 | Le dossier d'équipe est introuvable dans « Choisir… » | Le coéquipier doit d'abord l'**ajouter à son Drive** (étape 3.3). |
 | Pas de télémétrie pour un pilote | Il doit avoir TeamPace 2.6 ou plus et cliquer une fois sur **⟳ Tout mettre à jour**. La télémétrie de LMU doit être active (dossier `UserData\Telemetry` non vide). |
-| Rien n'arrive chez les coéquipiers (base, télémétrie, plans) | Google Drive a peut-être changé de lettre de lecteur (par exemple J: → I:) : TeamPace retrouve le dossier tout seul s'il existe sur une autre lettre. S'il reste introuvable, un ⚠ s'affiche en haut et dans les réglages : lancez Google Drive, ou choisissez de nouveau le dossier avec **📁 Choisir…**. |
+| Rien n'arrive chez les coéquipiers (base, télémétrie, plans) | Google Drive a peut-être changé de lettre de lecteur (par exemple J: → I:) : TeamPace retrouve le dossier tout seul s'il existe sur une autre lettre. S'il reste introuvable, un ⚠ s'affiche en haut et dans les réglages : lancez Google Drive, ou choisissez de nouveau le dossier avec **Choisir…**. |
 | Une session en équipe n'apparaît que chez un pilote, ou avec les tours de l'autre | Mettez TeamPace à jour (4.0.1 ou plus) : chaque session en équipage est partagée dans le dossier d'équipe (`races`) et chacun y retrouve ses tours. Cliquez sur **⟳ Tout mettre à jour** chez les deux. |
 | Colonnes carburant / pneus vides | Ces valeurs sont capturées en direct : roulez avec SimHub ouvert. En ligne, LMU ne les écrit pas dans ses fichiers de résultats. |
 
 ## Pour le développeur
+
+L'interface suit le [guide de design](docs/GUIDE-DESIGN.md), réutilisable pour d'autres plugins SimHub.
 
 Prérequis : Windows, SimHub installé, .NET Framework 4.8,
 [GitHub CLI](https://cli.github.com/) connecté (`gh auth login`).

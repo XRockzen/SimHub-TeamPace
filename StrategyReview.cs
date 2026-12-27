@@ -163,7 +163,7 @@ namespace User.TeamPace
             var parts = new List<string> { "T" + s.Lap, clock(s.At) };
             if (s.Pit != null)
             {
-                if (s.Pit.FuelAddedL >= 1) parts.Add(string.Format(Inv, "+{0:0.0} L", s.Pit.FuelAddedL)); else parts.Add("sans carburant");
+                if (s.Pit.FuelAddedL >= 1) parts.Add(string.Format(Fmt.Fr, "+{0:0.0} L", s.Pit.FuelAddedL)); else parts.Add("sans carburant");
                 if (s.Pit.TyresCount > 0) parts.Add(s.Pit.TyresCount == 1 ? "1 pneu" : s.Pit.TyresCount + " pneus");
                 else if (s.Pit.TyresChanged) parts.Add("pneus changés");
             }

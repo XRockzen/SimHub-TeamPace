@@ -160,10 +160,10 @@ namespace User.TeamPace
             Invalid = invalid;
             var tip = new List<string>
             {
-                string.Format(Inv, "{0} tour(s) invalidé(s) : coupure ou sortie de piste", invalid),
-                string.Format(Inv, "{0} avertissement(s) limites de piste", warnings),
-                string.Format(Inv, "{0} dépassement(s) des limites sans conséquence", noAction),
-                string.Format(Inv, "{0} contact(s)", contacts),
+                Fmt.Count(invalid, "tour invalidé") + " : coupure ou sortie de piste",
+                Fmt.Count(warnings, "avertissement") + " pour les limites de piste",
+                Fmt.Count(noAction, "dépassement") + " des limites sans conséquence",
+                Fmt.Count(contacts, "contact"),
             };
             if (penalties.Count > 0) { tip.Add(""); tip.Add("Pénalités :"); tip.AddRange(penalties); }
             tip.Add("");

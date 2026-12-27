@@ -206,7 +206,7 @@ namespace User.TeamPace
 
             if (r.Error != null) SetStatus("Télémétrie : échec, " + r.Error);
             else SetStatus(r.Extracted > 0
-                ? string.Format("Télémétrie : {0} tour(s) extrait(s)", r.Laps)
+                ? "Télémétrie : " + Fmt.Count(r.Laps, "tour extrait")
                 : "Télémétrie à jour");
             return r;
         }

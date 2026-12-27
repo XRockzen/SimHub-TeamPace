@@ -91,16 +91,16 @@ namespace User.TeamPace
             _menu.Children.Add(Ui.MenuLabel("Type"));
             Ui.MenuTags(_menu, new[]
             {
-                new[] { "R", "Courses", "#CC1565B0", "Afficher ou masquer les courses" },
-                new[] { "Q", "Qualifs", "#CC6A1E8E", "Afficher ou masquer les qualifications" },
-                new[] { "P", "Essais", "#CC2E7D32", "Afficher ou masquer les essais" },
+                new[] { "R", "Courses", Tags.Race, "Afficher ou masquer les courses" },
+                new[] { "Q", "Qualifs", Tags.Quali, "Afficher ou masquer les qualifications" },
+                new[] { "P", "Essais", Tags.Practice, "Afficher ou masquer les essais" },
             }, _types, Filtered);
             _menu.Children.Add(Ui.MenuLabel("Mode"));
             Ui.MenuTags(_menu, new[]
             {
-                new[] { "En ligne", "En ligne", "#FF1F6FB5", "En ligne, seul dans la voiture" },
-                new[] { "Équipage", "Équipage", "#FF5E4B8B", "En ligne, voiture partagée avec des coéquipiers" },
-                new[] { "Hors ligne", "Hors ligne", "#FF55585F", "Sessions hors ligne" },
+                new[] { "En ligne", "En ligne", Tags.Online, "En ligne, seul dans la voiture" },
+                new[] { "Équipage", "Équipage", Tags.Crew, "En ligne, voiture partagée avec des coéquipiers" },
+                new[] { "Hors ligne", "Hors ligne", Tags.Offline, "Sessions hors ligne" },
             }, _modes, Filtered);
             if (classes.Count > 1)
             {
@@ -158,7 +158,7 @@ namespace User.TeamPace
                     _table.Rows.Children.Add(new Border
                     {
                         Padding = new Thickness(12, 13, 10, 5), BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1),
-                        Child = Ui.T(char.ToUpper(label[0], culture) + label.Substring(1), 12.5, Ui.Muted, FontWeights.SemiBold),
+                        Child = Ui.T(char.ToUpper(label[0], culture) + label.Substring(1), 12, Ui.Muted, FontWeights.SemiBold),
                     });
                 }
                 AddRow(e);
@@ -172,20 +172,20 @@ namespace User.TeamPace
                 _table.Rows.Children.Add(more);
             }
             if (visible.Count == 0)
-                _table.Rows.Children.Add(new TextBlock { Text = AnyFilter ? "Aucune session pour ces filtres." : "Aucune session pour l'instant.", Margin = new Thickness(12, 20, 0, 20), Foreground = Ui.Faint, FontSize = 13 });
+                _table.Rows.Children.Add(Ui.Empty(AnyFilter ? "Aucune session pour ces filtres." : "Aucune session pour l'instant."));
         }
 
         private void AddRow(SessionEvent e)
         {
             var g = _table.NewRow();
             var s0 = e.Any;
-            DriverTable.Place(g, Ui.T(e.Date == DateTime.MinValue ? "" : e.Date.ToString("HH:mm"), 12.5, Ui.Muted), 0);
+            DriverTable.Place(g, Ui.T(e.Date == DateTime.MinValue ? "" : e.Date.ToString("HH:mm"), 12, Ui.Muted), 0);
             var crew = e.Crew;
             TextBlock name;
             var circuit = DriverTable.Circuit(s0.TrackDisplayName, out name, crew != null ? "Voiture partagée · " + crew + " tours" : null);
             DriverTable.Place(g, circuit, 1);
             // The car shared by the crew stands out, the rest is only told
-            FrameworkElement mode = crew != null ? (FrameworkElement)Ui.Badge("Équipage", "#FF5E4B8B") : Ui.T(e.Mode, 12.5, Ui.Faint);
+            FrameworkElement mode = crew != null ? (FrameworkElement)Ui.Badge("Équipage", Tags.Crew) : Ui.T(e.Mode, 12, Ui.Faint);
             if (crew != null) mode.ToolTip = "Voiture partagée · " + crew + " tours";
             DriverTable.Place(g, mode, 2);
             var info = new LmuSessionRow { Record = s0 };
@@ -201,8 +201,8 @@ namespace User.TeamPace
                 int col = _table.DriverCol(i);
                 var row = new LmuSessionRow { Record = s };
                 DriverTable.Place(g, DriverTable.Time(row.BestLap, s.BestLapTime.Ticks, best, timed), col);
-                if (s.IsRace) DriverTable.Place(g, Ui.T(row.Position, 12.5, Ui.Muted), col + 1);
-                DriverTable.Place(g, Ui.T(s.TotalLaps.ToString(), 12.5, Ui.Muted), col + 2);
+                if (s.IsRace) DriverTable.Place(g, Ui.T(row.Position, 12, Ui.Muted), col + 1);
+                DriverTable.Place(g, Ui.T(s.TotalLaps.ToString(), 12, Ui.Muted), col + 2);
             }
 
             _table.AddRow(g, e.Count > 1, null, ev =>

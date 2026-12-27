@@ -85,13 +85,13 @@ namespace User.TeamPace
 
         // ─── Drawing ──────────────────────────────────────────────────────────
 
-        private static readonly Brush TrackFill = Frozen(Color.FromArgb(34, 255, 255, 255));
-        private static readonly Pen   EdgePen   = FrozenPen(Color.FromArgb(110, 255, 255, 255), 1.2);
-        private static readonly Pen   OutlinePen = FrozenPen(Color.FromArgb(70, 255, 255, 255), 6);
-        private static readonly Color BrakeRing = Color.FromRgb(0xFF, 0x52, 0x52);
-        private static readonly Color GasRing   = Color.FromRgb(0x69, 0xF0, 0xAE);
-        private static readonly Brush LabelBrush = Frozen(Color.FromArgb(220, 255, 200, 87));
-        private static readonly Brush TextBrush  = Frozen(Color.FromArgb(170, 255, 255, 255));
+        private static readonly Brush TrackFill = Ui.Track;
+        private static readonly Pen   EdgePen   = FrozenPen(Ui.Faint.Color, 1.2);
+        private static readonly Pen   OutlinePen = FrozenPen(Ui.Axis.Color, 6);
+        private static readonly Color BrakeRing = Ui.Alert.Color;
+        private static readonly Color GasRing   = Ui.Green.Color;
+        private static readonly Brush LabelBrush = Ui.Amber;
+        private static readonly Brush TextBrush  = Ui.Muted;
         private static readonly Typeface Face = new Typeface("Segoe UI");
 
         protected override void OnRender(DrawingContext dc)
@@ -106,16 +106,43 @@ namespace User.TeamPace
             if (_model != null) DrawTrack(dc, lo, hi);
             else if (_lines.Count > 0) dc.DrawGeometry(null, OutlinePen, LineGeometry(_lines[0], 0, _lines[0].Trace.N - 1));
 
-            // Corner names, outside each corner
+            // Corner names, outside each corner; further out, then inside, when another name, a mark or the track is already there
             if (_model != null)
+            {
+                double size = IsLarge ? 13 : 11;
+                var taken = new List<Rect>();
+                if (Highlights != null)
+                    foreach (var h in Highlights)
+                    {
+                        int k = _model.Index(h.Key);
+                        var p = Map(_model.Cx[k], _model.Cy[k]);
+                        taken.Add(new Rect(p.X - 12, p.Y - 12, 24, 24));
+                    }
+                var road = new List<Point>();
+                for (double d = lo, step = Math.Max(1, (hi - lo) / 600); d <= hi; d += step) { int i = _model.Index(d); road.Add(Map(_model.Cx[i], _model.Cy[i])); }
                 foreach (var c in _model.Corners)
                 {
                     if (c.Apex < lo || c.Apex > hi) continue;
                     int k = _model.Index(c.Apex);
-                    double off = (c.Left ? -_model.EdgeRight[k] : _model.EdgeLeft[k]) + (c.Left ? -1 : 1) * 14 / Math.Max(_scale, 0.01);
-                    var p = Map(_model.Cx[k] + off * _model.Nx[k], _model.Cy[k] + off * _model.Ny[k]);
-                    Text(dc, c.Name, p, LabelBrush, IsLarge ? 13 : 10.5, true);
+                    double w = c.Name.Length * size * 0.6, h = size;
+                    var place = new Rect(); int least = int.MaxValue;
+                    foreach (var far in new[] { 14.0, 20, 26, -14, -20, 32, -26, 40, -34 })
+                    {
+                        bool right = c.Left == far > 0;   // the outside of the corner first
+                        double off = (right ? -_model.EdgeRight[k] : _model.EdgeLeft[k]) + (right ? -1 : 1) * Math.Abs(far) / Math.Max(_scale, 0.01);
+                        var p = Map(_model.Cx[k] + off * _model.Nx[k], _model.Cy[k] + off * _model.Ny[k]);
+                        var r1 = new Rect(p.X - w / 2, p.Y - h / 2, w, h);
+                        if (place.Width == 0) place = r1;   // nothing free: its usual place
+                        if (taken.Exists(t => t.IntersectsWith(r1)) || r1.X < 2 || r1.Y < 2 || r1.Right > ActualWidth - 2 || r1.Bottom > ActualHeight - 2) continue;
+                        var room = Rect.Inflate(r1, 2, 1);
+                        int over = road.FindAll(room.Contains).Count;
+                        if (over < least) { least = over; place = r1; }
+                        if (over == 0) break;
+                    }
+                    taken.Add(place);
+                    Text(dc, c.Name, new Point(place.X + w / 2, place.Y + h / 2), LabelBrush, size, true);
                 }
+            }
 
             // Lines, the reference last so it stays on top
             double width = Zoomed ? (IsLarge ? 3 : 2.4) : 1.6;
@@ -158,9 +185,9 @@ namespace User.TeamPace
                 {
                     int k = _model.Index(h.Key);
                     var p = Map(_model.Cx[k], _model.Cy[k]);
-                    dc.DrawEllipse(LabelBrush, FrozenPen(Color.FromRgb(0x22, 0x23, 0x28), 2), p, 11, 11);
-                    var ft = new FormattedText(h.Value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 12.5,
-                                               Frozen(Color.FromRgb(0x22, 0x23, 0x28)), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                    dc.DrawEllipse(LabelBrush, FrozenPen(Ui.Ink.Color, 2), p, 11, 11);
+                    var ft = new FormattedText(h.Value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 12,
+                                               Ui.Ink, VisualTreeHelper.GetDpi(this).PixelsPerDip);
                     ft.SetFontWeight(FontWeights.Bold);
                     dc.DrawText(ft, new Point(p.X - ft.Width / 2, p.Y - ft.Height / 2));
                 }
@@ -215,7 +242,7 @@ namespace User.TeamPace
 
         private void DrawLegend(DrawingContext dc)
         {
-            double size = IsLarge ? 12 : 10.5, x = 8, y = 10;
+            double size = IsLarge ? 12 : 11, x = 8, y = 10;
             dc.DrawEllipse(Brushes.Transparent, FrozenPen(BrakeRing, 2), new Point(x + 4, y), 4, 4);
             x += 12;
             x += Text(dc, "freinage", new Point(x, y), TextBrush, size, false) + 12;
@@ -240,7 +267,7 @@ namespace User.TeamPace
                     if (end > start)
                     {
                         if (bucket >= 0) dc.DrawGeometry(null, FrozenPen(Heart.Heat(bucket, 0, Buckets - 1), width), LineGeometry(l, start, end));
-                        else dc.DrawGeometry(null, FrozenPen(Color.FromArgb(120, 160, 160, 160), width * 0.6), LineGeometry(l, start, end));
+                        else dc.DrawGeometry(null, FrozenPen(Ui.Axis.Color, width * 0.6), LineGeometry(l, start, end));
                     }
                     start = end; bucket = k;
                 }
@@ -261,11 +288,11 @@ namespace User.TeamPace
             double p = Math.Pow(10, Math.Floor(Math.Log10(target)));
             double len = target / p >= 5 ? 5 * p : target / p >= 2 ? 2 * p : p;
             double px = len * _scale, x = 10, y = ActualHeight - 12;
-            var pen = FrozenPen(Color.FromArgb(180, 255, 255, 255), 1.5);
+            var pen = FrozenPen(Ui.Text.Color, 1.5);
             dc.DrawLine(pen, new Point(x, y), new Point(x + px, y));
             dc.DrawLine(pen, new Point(x, y - 4), new Point(x, y + 1));
             dc.DrawLine(pen, new Point(x + px, y - 4), new Point(x + px, y + 1));
-            Text(dc, len.ToString("0", CultureInfo.InvariantCulture) + " m", new Point(x + px + 6, y - 1), TextBrush, IsLarge ? 12 : 10, false);
+            Text(dc, len.ToString("0", CultureInfo.InvariantCulture) + " m", new Point(x + px + 6, y - 1), TextBrush, IsLarge ? 12 : 11, false);
         }
 
         // ─── Geometry ─────────────────────────────────────────────────────────

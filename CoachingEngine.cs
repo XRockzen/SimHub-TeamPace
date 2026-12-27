@@ -43,7 +43,7 @@ namespace User.TeamPace
         {
             public int Rank;
             public TrackModel.Corner Corner;
-            public string Against;          // "face à ton meilleur passage", "face à PASCAL", "régularité"
+            public string Against;          // "face à ton meilleur passage", "face à SAM", "régularité"
             public double Gain;             // s
             public double[] PhaseLoss = new double[3];
             public string Text;
@@ -239,22 +239,22 @@ namespace User.TeamPace
                 if (brake >= 4) clauses.Add(self ? string.Format(Inv, "tu freines {0:0} m plus tôt que dans ton meilleur passage", brake)
                                                  : string.Format(Inv, "{0} freine {1:0} m plus tard", who, brake));
                 if (entry >= 2) clauses.Add(self ? string.Format(Inv, "tu entres à {0:0} km/h au lieu de {1:0}", me.EntrySpeed, reference.EntrySpeed)
-                                                 : string.Format(Inv, "entre {0:0} km/h plus vite", entry));
+                                                 : string.Format(Inv, "{0}entre {1:0} km/h plus vite", clauses.Count == 0 ? who + " " : "", entry));
                 if (abs >= 8) clauses.Add(string.Format(Inv, "ton ABS travaille {0:0} % du freinage contre {1:0} %", me.AbsShare, reference.AbsShare));
             }
             else if (phase == 1)
             {
                 if (vmin >= 2) clauses.Add(self ? string.Format(Inv, "tu passes la corde à {0:0} km/h au lieu de {1:0}", me.MinSpeed, reference.MinSpeed)
                                                 : string.Format(Inv, "{0} garde {1:0} km/h de plus à la corde", who, vmin));
-                if (Math.Abs(line) >= 0.8) clauses.Add(string.Format(Inv, "ta trajectoire passe {0:0.0} m plus {1} à la corde", Math.Abs(line), line > 0 ? "à droite" : "à gauche"));
-                if (glat >= 0.06) clauses.Add(string.Format(Inv, "{0} {1:0.00} g de latéral contre {2:0.00}", self ? "ton meilleur passage tient" : who + " tient", reference.GLatMax, me.GLatMax));
+                if (Math.Abs(line) >= 0.8) clauses.Add(string.Format(Fmt.Fr, "ta trajectoire passe {0:0.0} m plus {1} à la corde", Math.Abs(line), line > 0 ? "à droite" : "à gauche"));
+                if (glat >= 0.06) clauses.Add(string.Format(Fmt.Fr, "{0} {1:0.00} g de latéral contre {2:0.00}", self ? "ton meilleur passage tient" : who + " tient", reference.GLatMax, me.GLatMax));
             }
             else
             {
                 if (gas >= 5) clauses.Add(self ? string.Format(Inv, "tu remets les gaz {0:0} m plus tard que dans ton meilleur passage", gas)
                                                : string.Format(Inv, "{0} remet les gaz {1:0} m plus tôt", who, gas));
                 if (exit >= 2) clauses.Add(self ? string.Format(Inv, "tu sors à {0:0} km/h au lieu de {1:0}", me.ExitSpeed, reference.ExitSpeed)
-                                                : string.Format(Inv, "sort à {0:0} km/h contre {1:0}", reference.ExitSpeed, me.ExitSpeed));
+                                                : string.Format(Inv, "{0}sort à {1:0} km/h contre {2:0}", clauses.Count == 0 ? who + " " : "", reference.ExitSpeed, me.ExitSpeed));
                 if (tc >= 8) clauses.Add(string.Format(Inv, "ton antipatinage coupe {0:0} % de la sortie contre {1:0} %", me.TcShare, reference.TcShare));
             }
             var head = string.Format(Inv, "La perte est {0} ({1:0.00} s)", PhaseNames[phase], p.PhaseLoss[phase]);
@@ -265,7 +265,7 @@ namespace User.TeamPace
             Add(p, vmin, 2, v => string.Format(Inv, "vitesse mini {0:0} / {1:0} km/h", me.MinSpeed, reference.MinSpeed), true);
             Add(p, gas, 5, v => string.Format(Inv, "tu remets les gaz {0}", Signed(v, "m", "plus tard", "plus tôt")), true);
             Add(p, exit, 2, v => string.Format(Inv, "sortie {0:0} / {1:0} km/h", me.ExitSpeed, reference.ExitSpeed), true);
-            Add(p, glat, 0.06, v => string.Format(Inv, "G latéral max {0:0.00} / {1:0.00}", me.GLatMax, reference.GLatMax), true);
+            Add(p, glat, 0.06, v => string.Format(Fmt.Fr, "G latéral max {0:0.00} / {1:0.00}", me.GLatMax, reference.GLatMax), true);
             Add(p, abs, 8, v => string.Format(Inv, "ABS {0:0} % / {1:0} %", me.AbsShare, reference.AbsShare), true);
             Add(p, tc, 8, v => string.Format(Inv, "antipatinage {0:0} % / {1:0} %", me.TcShare, reference.TcShare), true);
 
@@ -297,7 +297,7 @@ namespace User.TeamPace
                 p.Text += " : vise le même point de freinage et la même corde à chaque tour.";
                 p.PhaseLoss[1] = spread;
             }
-            if (absLaps > 0) p.Evidence.Add(new Evidence { Text = string.Format("ABS marqué {0} tour(s) sur {1}", absLaps, my.Count), Verdict = -1 });
+            if (absLaps > 0) p.Evidence.Add(new Evidence { Text = string.Format("ABS marqué {0} sur {1}", Fmt.Count(absLaps, "tour"), my.Count), Verdict = -1 });
             p.Basis = string.Format("Mesuré sur tes {0} tours propres", my.Count);
             return p;
         }

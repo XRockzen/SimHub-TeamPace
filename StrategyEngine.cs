@@ -136,12 +136,12 @@ namespace User.TeamPace
             {
                 case Pace:        return Fmt.LapSec(v);
                 case Degradation: return string.Format(inv, "+{0:0.000} s/tour", v);
-                case Fuel:        return string.Format(inv, "{0:0.00} L/tour", v);
-                case Energy:      return v > 0 ? string.Format(inv, "{0:0.0} %/tour", v) : "—";
-                case Wear:        return string.Format(inv, "{0:0.00} %/tour", v);
+                case Fuel:        return string.Format(Fmt.Fr, "{0:0.00} L/tour", v);
+                case Energy:      return v > 0 ? string.Format(Fmt.Fr, "{0:0.0} %/tour", v) : "—";
+                case Wear:        return string.Format(Fmt.Fr, "{0:0.00} %/tour", v);
                 case LaneLoss:
                 case StopReal:    return string.Format(inv, "{0:0} s perdues", v);
-                case FuelRate:    return string.Format(inv, "{0:0.0} L/s", v);
+                case FuelRate:    return string.Format(Fmt.Fr, "{0:0.0} L/s", v);
                 case Tyres2:
                 case Tyres4:      return string.Format(inv, "+{0:0} s", v);
                 default:          return string.Format(inv, "{0:0} tours", v);
@@ -264,7 +264,7 @@ namespace User.TeamPace
                     }
                 }
 
-                string basis = string.Format("{0} séance(s)", sessions);
+                string basis = Fmt.Count(sessions, "séance");
                 dd.Values[Pace] = Value(Median(times), double.NaN, string.Format("médiane de {0} tours propres · {1}", times.Count, basis));
                 dd.Values[Degradation] = Value(slopes.Count > 0 ? Math.Max(0, Math.Min(0.3, Median(slopes))) : double.NaN, 0.03,
                     slopes.Count > 0 ? string.Format("pente du rythme sur {0} relais de 12 tours ou plus", slopes.Count) : "pas de relais assez long : valeur par défaut");
@@ -293,10 +293,10 @@ namespace User.TeamPace
                 // The whole cost of a stop in a race, from LMU's results: lane, service, swap
                 if (!double.IsNaN(s.Loss) && s.Loss > 20 && s.Tyres != -2) real.Add(s.Loss);
             }
-            m.Team[FuelRate] = Value(rate, 2.1, rates.Count > 0 ? string.Format("{0} ravitaillement(s) mesuré(s)", rates.Count) : "valeur par défaut");
-            m.Team[Tyres2] = Value(Median(tyres2), 5, tyres2.Count > 0 ? string.Format("{0} changement(s) mesuré(s)", tyres2.Count) : "valeur par défaut");
-            m.Team[Tyres4] = Value(Median(tyres4), 12, tyres4.Count > 0 ? string.Format("{0} changement(s) mesuré(s)", tyres4.Count) : "valeur par défaut");
-            m.Team[LaneLoss] = Value(Median(lanes), 25, lanes.Count > 0 ? string.Format("{0} arrêt(s) sans relais mesuré(s)", lanes.Count) : "valeur par défaut");
+            m.Team[FuelRate] = Value(rate, 2.1, rates.Count > 0 ? Fmt.Count(rates.Count, "ravitaillement mesuré") : "valeur par défaut");
+            m.Team[Tyres2] = Value(Median(tyres2), 5, tyres2.Count > 0 ? Fmt.Count(tyres2.Count, "changement mesuré") : "valeur par défaut");
+            m.Team[Tyres4] = Value(Median(tyres4), 12, tyres4.Count > 0 ? Fmt.Count(tyres4.Count, "changement mesuré") : "valeur par défaut");
+            m.Team[LaneLoss] = Value(Median(lanes), 25, lanes.Count > 0 ? Fmt.Count(lanes.Count, "arrêt mesuré") + " sans relais" : "valeur par défaut");
             m.Team[StopReal] = Value(real.Count >= 2 ? Median(real) : double.NaN, double.NaN,
                 real.Count >= 2 ? string.Format("médiane de {0} arrêts de vos courses ici (voie, service, relais) : le plan s'y cale", real.Count) : "pas encore de course ici");
             if (corners[0].Count >= 5)
@@ -575,7 +575,7 @@ namespace User.TeamPace
                 int w1 = chosen1 ? plan.GridWheels.Value & AllWheels : AutoWheels(wear, sim.WearPerLap, firstStint);
                 if (sim.TyresUsed + Count(w1) > plan.TyresAvailable)
                 {
-                    sim.Warnings.Add(string.Format("Arrêt 1 : {0} demandé(s) mais plus assez de pneus neufs ({1} pour la qualif et la course).", WheelsLabel(w1), plan.TyresAvailable));
+                    sim.Warnings.Add(string.Format("Arrêt 1 : {0} à changer, mais plus assez de pneus neufs ({1} pour la qualif et la course).", WheelsLabel(w1), plan.TyresAvailable));
                     if (!chosen1) w1 = Afford(w1, wear, plan.TyresAvailable - sim.TyresUsed);
                 }
                 q.Stop1 = new StopPlan { Wheels = w1, Tyres = Count(w1), TyresChosen = chosen1, WearIn = (double[])wear.Clone(), NextDriver = k0, Full = true, Level = sim.EnergyMode ? 100 : tank };
@@ -661,7 +661,7 @@ namespace User.TeamPace
                 int wheels = chosen ? plan.StopWheels[stopIndex] & AllWheels : tyresEveryStop ? AllWheels : AutoWheels(wear, sim.WearPerLap, next);
                 if (wheels != 0 && sim.TyresUsed + Count(wheels) > plan.TyresAvailable)
                 {
-                    sim.Warnings.Add(string.Format("Arrêt {0} : {1} demandé(s) mais plus assez de pneus neufs ({2} {3}).", sim.Stops.Count + sim.FirstStop, WheelsLabel(wheels),
+                    sim.Warnings.Add(string.Format("Arrêt {0} : {1} à changer, mais plus assez de pneus neufs ({2} {3}).", sim.Stops.Count + sim.FirstStop, WheelsLabel(wheels),
                         plan.TyresAvailable, sim.Quali != null ? "pour la qualif et la course" : "pour la course"));
                     if (!chosen) wheels = Afford(wheels, wear, plan.TyresAvailable - sim.TyresUsed);
                 }

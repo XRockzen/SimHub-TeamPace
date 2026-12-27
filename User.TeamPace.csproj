@@ -142,10 +142,7 @@
     <Compile Include="TeamRaceStore.cs" />
     <Compile Include="PluginIcon.cs" />
     <Compile Include="RaceFieldView.cs" />
-    <Compile Include="CareerColumn.xaml.cs">
-      <DependentUpon>CareerColumn.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="ActivityChartRenderer.cs" />
+    <Compile Include="CareerStats.cs" />
     <Compile Include="GlobalActivityChartRenderer.cs" />
     <Compile Include="BestLapRecord.cs" />
     <Compile Include="TeamPacePlugin.cs" />
@@ -153,13 +150,9 @@
       <DependentUpon>TeamPaceControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="CarNameResolver.cs" />
-    <Compile Include="CategoryStyleHelper.cs" />
-    <Compile Include="ChartRenderer.cs" />
     <Compile Include="InvalidLapStore.cs" />
     <Compile Include="SessionGroup.cs" />
     <Compile Include="LapTimeEntry.cs" />
-    <Compile Include="Level1Row.cs" />
-    <Compile Include="Level2Row.cs" />
     <Compile Include="RecordsService.cs" />
     <Compile Include="TrackMapService.cs" />
     <Compile Include="AnalysisLapRow.cs" />
@@ -171,10 +164,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Styles.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Include="CareerColumn.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

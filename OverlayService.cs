@@ -888,9 +888,9 @@ namespace User.TeamPace
                 if (!Demo) return r != null ? r.Focus : DemoFocus;
                 if (DemoFocus.Count == 0)
                 {
-                    DemoFocus.Add(DemoCorner(1, "FREINAGE", "Freine 8 m plus tard", new[] { 0.09, 0.06, 0.04, 0.02, 0.02 }));
-                    DemoFocus.Add(DemoCorner(5, "FREINAGE", "Freine 15 m plus tard", new[] { 0.15, 0.12, 0.09, 0.05, 0.04 }));
-                    DemoFocus.Add(DemoCorner(9, "SORTIE", "Gaz 10 m plus tôt", new[] { 0.22, 0.21 }));
+                    DemoFocus.Add(DemoCorner(1, "freinage", "Freine 8 m plus tard", new[] { 0.09, 0.06, 0.04, 0.02, 0.02 }));
+                    DemoFocus.Add(DemoCorner(5, "freinage", "Freine 15 m plus tard", new[] { 0.15, 0.12, 0.09, 0.05, 0.04 }));
+                    DemoFocus.Add(DemoCorner(9, "sortie", "Gaz 10 m plus tôt", new[] { 0.22, 0.21 }));
                 }
                 return DemoFocus;
             }

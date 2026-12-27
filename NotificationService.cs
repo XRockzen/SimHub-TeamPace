@@ -214,7 +214,7 @@ namespace User.TeamPace
                                         news.Add(new TeamNotification
                                         {
                                             Kind = "retaken", Circuit = kv.Value.Circuit, ClassLabel = kv.Value.CarClassLabel,
-                                            Title = string.Format("Tu as repris le record à {0} · {1}", Circuits.Name(kv.Value.Circuit), kv.Value.CarClassLabel),
+                                            Title = string.Format("Vous avez repris le record à {0} · {1}", Circuits.Name(kv.Value.Circuit), kv.Value.CarClassLabel),
                                             Detail = string.Format("{0}, {1} devant {2}", kv.Value.BestLap, Gap(theirs.BestTicks - kv.Value.BestTicks), m.Key.Name),
                                         });
                                 }
@@ -244,8 +244,8 @@ namespace User.TeamPace
                     news.Add(new TeamNotification
                     {
                         Kind = "record", Circuit = r.Circuit, ClassLabel = r.CarClassLabel,
-                        Title = string.Format("{0} a battu ton record à {1} · {2}", mate.Name, Circuits.Name(r.Circuit), r.CarClassLabel),
-                        Detail = string.Format("{0}, {1} de mieux que toi", r.BestLap, Gap(mine.BestTicks - r.BestTicks)),
+                        Title = string.Format("{0} a battu votre record à {1} · {2}", mate.Name, Circuits.Name(r.Circuit), r.CarClassLabel),
+                        Detail = string.Format("{0}, {1} de mieux que vous", r.BestLap, Gap(mine.BestTicks - r.BestTicks)),
                     });
                 else if (known)
                     news.Add(new TeamNotification
@@ -254,8 +254,8 @@ namespace User.TeamPace
                         Title = string.Format("{0} a amélioré son record à {1} · {2}", mate.Name, Circuits.Name(r.Circuit), r.CarClassLabel),
                         Detail = string.Format("{0} (−{1}){2}", r.BestLap, Gap(prev - r.BestTicks),
                             !iHave ? "" : r.BestTicks < mine.BestTicks
-                                ? string.Format(", {0} devant toi", Gap(mine.BestTicks - r.BestTicks))
-                                : string.Format(", encore {0} derrière toi", Gap(r.BestTicks - mine.BestTicks))),
+                                ? string.Format(", {0} devant vous", Gap(mine.BestTicks - r.BestTicks))
+                                : string.Format(", encore {0} derrière vous", Gap(r.BestTicks - mine.BestTicks))),
                     });
             }
 
@@ -276,7 +276,7 @@ namespace User.TeamPace
                     if (!SessionMatch.Same(m, s)) continue;
                     string detail;
                     if (s.IsRace && m.IsFinished && s.IsFinished && m.Position > 0 && s.Position > 0)
-                        detail = string.Format("{0} : tu termines {1}, {2} contre {3}", s.SessionTypeLong,
+                        detail = string.Format("{0} : vous terminez {1}, {2} contre {3}", s.SessionTypeLong,
                             m.Position < s.Position ? "devant lui" : "derrière lui", new LmuSessionRow { Record = m }.Position, new LmuSessionRow { Record = s }.Position);
                     else if (m.BestLapTime.Ticks > 0 && s.BestLapTime.Ticks > 0)
                         detail = string.Format("{0} : meilleur tour {1} contre {2}", s.SessionTypeLong, m.BestLapFormatted, s.BestLapFormatted);
@@ -313,7 +313,7 @@ namespace User.TeamPace
         private static Dictionary<string, LmuCircuitBestRow> Bests(List<LmuSessionRecord> sessions)
         {
             var map = new Dictionary<string, LmuCircuitBestRow>();
-            foreach (var r in CareerColumn.BuildCircuitRows(sessions)) if (r.BestTicks > 0) map[r.Key] = r;
+            foreach (var r in CareerStats.BuildCircuitRows(sessions)) if (r.BestTicks > 0) map[r.Key] = r;
             return map;
         }
 

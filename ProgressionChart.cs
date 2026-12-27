@@ -27,9 +27,9 @@ namespace User.TeamPace
         public event Action<DriverView, LmuSessionRecord> PointOpened;
 
         private const double ML = 64, MR = 14, MT = 10, MB = 24;
-        private static readonly Brush GridBrush  = Frozen(Color.FromArgb(28, 255, 255, 255));
-        private static readonly Brush LabelBrush = Frozen(Color.FromArgb(150, 255, 255, 255));
-        private static readonly Brush Amber      = Frozen(Color.FromRgb(0xFF, 0xC8, 0x57));
+        private static readonly Brush GridBrush  = Ui.GridLine;
+        private static readonly Brush LabelBrush = Ui.Muted;
+        private static readonly Brush Amber      = Ui.Amber;
 
         private Canvas _canvas;
         private List<Series> _series = new List<Series>();
@@ -139,7 +139,7 @@ namespace User.TeamPace
                                     .OrderBy(x => x.SessionDate).ToList();
                 if (pts.Count == 0) continue;
                 var color = s.Driver.Brush.Color;
-                var lineBrush = Frozen(Color.FromArgb(120, color.R, color.G, color.B));
+                var lineBrush = Ui.Frozen(Color.FromArgb(120, color.R, color.G, color.B));
 
                 // Running record: the line follows the best time achieved so far
                 var poly = new Polyline { Stroke = lineBrush, StrokeThickness = 2, IsHitTestVisible = false };
@@ -188,7 +188,7 @@ namespace User.TeamPace
             }
 
             if (secs[secs.Count - 1] > yMax)
-                AddText("○ en haut = session plus lente, hors échelle", w - MR - 250, MT + 2, LabelBrush, 10);
+                AddText("○ en haut : session plus lente, hors échelle", w - MR - 252, MT + 2, LabelBrush, 11);
 
             Highlight(_highlighted);
         }

@@ -102,7 +102,7 @@ namespace User.TeamPace
             foreach (var r in _runs) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var bar = new Border { Background = Ui.HeaderBg, CornerRadius = new CornerRadius(7, 7, 0, 0) };
+            var bar = new Border { Background = Ui.HeaderBg, CornerRadius = new CornerRadius(8, 8, 0, 0) };
             Grid.SetColumnSpan(bar, _runs.Count + 1);
             g.Children.Add(bar);
             for (int i = 0; i < _runs.Count; i++)
@@ -126,10 +126,10 @@ namespace User.TeamPace
                     r.Average > 0 ? string.Format(Inv, "{0:0.000} s entre le meilleur et le pire tour compté", r.Spread) : null));
             if (_runs.Exists(r => r.HasVe))
                 Line(g, "Énergie virtuelle", null, r => r.VePerLap <= 0 ? Value("—", null, null, null)
-                    : Value(string.Format(Inv, "{0:0.00} %", r.VePerLap), null, string.Format(Inv, "par tour · {0:0.0} tours par plein", 100 / r.VePerLap), null));
+                    : Value(string.Format(Fmt.Fr, "{0:0.00} %", r.VePerLap), null, string.Format(Fmt.Fr, "par tour · {0:0.0} tours par plein", 100 / r.VePerLap), null));
             if (_runs.Exists(r => r.HasFuel))
                 Line(g, "Essence", null, r => r.FuelPerLap <= 0 ? Value("—", null, null, null)
-                    : Value(string.Format(Inv, "{0:0.00} {1}", r.FuelPerLap, r.FuelUnit), null, r.FuelUnit == "%" ? "du réservoir par tour" : "par tour", null));
+                    : Value(string.Format(Fmt.Fr, "{0:0.00} {1}", r.FuelPerLap, r.FuelUnit), null, r.FuelUnit == "%" ? "du réservoir par tour" : "par tour", null));
             if (_runs.Exists(r => r.HasTyres))
                 Line(g, "Usure des pneus", "En % par tour, la voiture vue de dessus.", r => Tyres(r.Wear));
             if (_runs.Exists(r => r.HasHeart)) Line(g, "Cardio", "Moyenne de la session, et temps passé dans chaque zone.", r => Heart(r));
@@ -180,7 +180,7 @@ namespace User.TeamPace
             if (after != null) t.Inlines.Add(after);
             t.Margin = new Thickness(0, 0, 12, 0);
             line.Children.Add(t);
-            if (note != null) { var n = Ui.T(note, 12.5, Ui.Muted); n.Margin = new Thickness(0, 2, 0, 0); line.Children.Add(n); }
+            if (note != null) { var n = Ui.T(note, 12, Ui.Muted); n.Margin = new Thickness(0, 2, 0, 0); line.Children.Add(n); }
             return line;
         }
 
@@ -256,7 +256,7 @@ namespace User.TeamPace
             {
                 bool left = k % 2 == 0; int row = k < 2 ? 0 : 2;
                 Put(g, new Border { CornerRadius = new CornerRadius(3), Background = Ui.Frozen(WearColour(wear[k])), ToolTip = names[k] }, row, left ? 1 : 3);
-                var t = Ui.T(double.IsNaN(wear[k]) ? "—" : string.Format(Inv, "{0:0.00}", wear[k]), 13, Ui.Text);
+                var t = Ui.T(double.IsNaN(wear[k]) ? "—" : string.Format(Fmt.Fr, "{0:0.00}", wear[k]), 13, Ui.Text);
                 t.HorizontalAlignment = left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
                 t.Margin = left ? new Thickness(0, 0, 8, 0) : new Thickness(8, 0, 0, 0);
                 Put(g, t, row, left ? 0 : 4);
@@ -266,11 +266,8 @@ namespace User.TeamPace
 
         private static Color WearColour(double wear)
         {
-            if (double.IsNaN(wear)) return Color.FromArgb(40, 255, 255, 255);
-            double k = Math.Max(0, Math.Min(1, (wear - 0.3) / 0.9));   // 0.3 %/lap → green, 1.2 %/lap → coral
-            var green = Color.FromRgb(0x4C, 0xAF, 0x7D); var amber = Color.FromRgb(0xF2, 0xB1, 0x3C); var coral = Color.FromRgb(0xEF, 0x6C, 0x5A);
-            Func<Color, Color, double, Color> mix = (a, b, t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
-            return k < 0.5 ? mix(green, amber, k * 2) : mix(amber, coral, (k - 0.5) * 2);
+            if (double.IsNaN(wear)) return Ui.Track.Color;
+            return Ui.Scale((wear - 0.3) / 0.9);   // 0.3 %/lap → green, 1.2 %/lap → coral
         }
 
         // ─── Lap by lap ───────────────────────────────────────────────────────
@@ -290,7 +287,7 @@ namespace User.TeamPace
         {
             var page = new DockPanel();
             var end = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var label = Ui.T("Tours comptés", 12.5, Ui.Muted);
+            var label = Ui.T("Tours comptés", 12, Ui.Muted);
             label.Margin = new Thickness(0, 0, 8, 0);
             end.Children.Add(label);
             CountButton(end, "Rythme", "Les tours valides, sans le premier, les passages aux stands ni les tours de sortie", x => x.IsRhythmLap);
@@ -366,7 +363,7 @@ namespace User.TeamPace
                     if (h != null) h(_drivers[i], lap);
                 });
             }
-            if (rows.Count == 0) table.Rows.Children.Add(new TextBlock { Text = "Aucun tour.", Margin = new Thickness(12, 20, 0, 20), Foreground = Ui.Faint, FontSize = 13 });
+            if (rows.Count == 0) table.Rows.Children.Add(Ui.Empty("Aucun tour."));
             page.Children.Add(Ui.Card(table, new Thickness(0)));
 
             _refresh = () =>
@@ -439,10 +436,10 @@ namespace User.TeamPace
                     case "s1": cell = c.Sectors[0] = Sector(row.S1, wide); break;
                     case "s2": cell = c.Sectors[1] = Sector(row.S2, wide); break;
                     case "s3": cell = c.Sectors[2] = Sector(row.S3, wide); break;
-                    case "ve":    cell = Ui.T(row.HasVe ? row.VeUsed : "", 12.5, Ui.Muted); break;
-                    case "fuel":  cell = Ui.T(row.FuelUsed == "—" ? "" : row.FuelUsed, 12.5, Ui.Muted); if (row.FuelRemaining != "—") cell.ToolTip = "Reste " + row.FuelRemaining; break;
-                    case "heart": cell = Ui.T(row.HasHeart ? "♥ " + row.HeartAvg : "", 12.5, Ui.Muted); cell.ToolTip = row.HeartTip; break;
-                    case "wear":  cell = Ui.T(row.HasTireData ? row.TireWearAvg : "", 12.5, Ui.Muted); break;
+                    case "ve":    cell = Ui.T(row.HasVe ? row.VeUsed : "", 12, Ui.Muted); break;
+                    case "fuel":  cell = Ui.T(row.FuelUsed == "—" ? "" : row.FuelUsed, 12, Ui.Muted); if (row.FuelRemaining != "—") cell.ToolTip = "Reste " + row.FuelRemaining; break;
+                    case "heart": cell = Ui.T(row.HasHeart ? "♥ " + row.HeartAvg : "", 12, Ui.Muted); cell.ToolTip = row.HeartTip; break;
+                    case "wear":  cell = Ui.T(row.HasTireData ? row.TireWearAvg : "", 12, Ui.Muted); break;
                 }
                 if (kinds[k] == "time" || kinds[k] == "marks") { cell.ToolTip = row.InfoTooltip; }
                 if (kinds[k] != "check" && kinds[k] != "marks") c.Dim.Add(cell);
@@ -454,13 +451,13 @@ namespace User.TeamPace
         /// <summary>A sector time; an odd one over a minute loses its last digits rather than its end (whole on hover).</summary>
         private static TextBlock Sector(string text, bool wide)
         {
-            var t = Ui.T(wide || text.Length < 8 ? text : text.Substring(0, text.Length - 2), 12.5);
+            var t = Ui.T(wide || text.Length < 8 ? text : text.Substring(0, text.Length - 2), 12);
             if (!wide && text.Length >= 8) t.ToolTip = text;
             return t;
         }
 
-        private static readonly Brush Blue = Ui.Frozen(Color.FromRgb(0x21, 0x96, 0xF3));
-        private static readonly Brush Purple = Ui.Frozen(Color.FromRgb(0xBA, 0x68, 0xC8));
+        private static readonly Brush Blue = Ui.Accent;
+        private static readonly Brush Purple = Ui.Purple;
 
         private static void Update(LapCells c)
         {

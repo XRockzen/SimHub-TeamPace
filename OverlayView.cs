@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
@@ -251,7 +252,7 @@ namespace User.TeamPace
                 // One thing to do, and how far away: nothing else while braking comes up
                 Badge(dc, ap.Corner.Number.ToString(), L, by, BadgeSize, Amber, Dark);
                 double left = OverlayService.ApproachLeft, ann = s.AnnounceMeters;
-                double dw = left > 0 ? T(dc, left.ToString("0", Fr) + " m", R, 62, 40, Amber, true, 1) : T(dc, "FREINE", R, 62, 40, Red, true, 1);
+                double dw = left > 0 ? T(dc, left.ToString("0", Fr) + " m", R, 62, 40, Amber, true, 1) : T(dc, "Freine", R, 62, 40, Red, true, 1);
                 Fit(dc, ap.Message, CX, 62, 40, R - CX - Math.Max(dw, 110) - 20, White, true);
                 double mark = double.IsNaN(ap.LastBrakePoint) || double.IsNaN(ap.RefBrake) ? double.NaN : Math.Max(0, Math.Min(1, 1 - (ap.RefBrake - ap.LastBrakePoint) / ann));
                 Gauge(dc, CX, 88, R - CX, 16, 1 - left / ann, mark, left > 0 ? Amber : Red);
@@ -267,7 +268,7 @@ namespace User.TeamPace
                 {
                     double change = gap - bi.Gaps[bi.Gaps.Count - 2];
                     if (Math.Abs(change) >= 0.005)
-                        Fit(dc, Math.Abs(change).ToString("0.00", Fr) + (change < 0 ? " s de mieux" : " s de moins bien"), CX + hw + 16, 62, 19, 572 - CX - hw - 16, change < 0 ? Green : Red, true);
+                        Fit(dc, Math.Abs(change).ToString("0.00", CultureInfo.InvariantCulture) + (change < 0 ? " s de mieux" : " s de moins bien"), CX + hw + 16, 62, 19, 572 - CX - hw - 16, change < 0 ? Green : Red, true);
                 }
                 var parts = new List<string>();
                 if (!double.IsNaN(bi.LastBrakePoint) && !double.IsNaN(bi.RefBrake))
@@ -296,7 +297,7 @@ namespace User.TeamPace
             bool done = !double.IsNaN(g) && g <= 0.02;
             if (current) dc.DrawRoundedRectangle(AmberSoft, null, new Rect(x - 6, y - 3, right - x + 12, 40), 8, 8);
             Badge(dc, f.Corner.Number.ToString(), x, y + 2, 30, done ? Green : current ? Amber : Track, done || current ? Dark : White);
-            T(dc, f.Phase.ToLowerInvariant(), x + 40, y + 23, 16, current ? White : Muted);
+            T(dc, f.Phase, x + 40, y + 23, 16, current ? White : Muted);
             T(dc, double.IsNaN(g) ? "—" : done ? "✓" : Signed(g, "0.00"), right, y + 23, 18, done ? Green : current ? Amber : Muted, true, 1);
         }
 
@@ -380,7 +381,7 @@ namespace User.TeamPace
             Gauge(dc, c2, 50, c3 - 36 - c2, 14, left / tank, known ? toGo * perLap / tank : double.NaN, known ? MarginBrush(margin) : Blue);
             if (known)
             {
-                T(dc, Signed(margin, "0.0"), c2, 108, 36, MarginBrush(margin), true);
+                T(dc, Signed(margin, "0.0").Replace('.', ','), c2, 108, 36, MarginBrush(margin), true);
                 T(dc, "tour de marge", c2, 128, 16, Muted);
             }
 
@@ -417,10 +418,10 @@ namespace User.TeamPace
                 bool done = !double.IsNaN(last) && last <= 0.02, next = f == OverlayService.Next;
                 Brush b = done ? Green : next ? Amber : White;
                 Badge(dc, f.Corner.Number.ToString(), L, y + 3, 32, done ? Green : next ? Amber : Track, done || next ? Dark : White);
-                Fit(dc, f.Phase.ToLowerInvariant(), L + 44, y + 25, 17, 78, next || done ? White : Muted);
+                Fit(dc, f.Phase, L + 44, y + 25, 17, 78, next || done ? White : Muted);
                 double frac = done ? 1 : f.Gaps.Count >= 2 && first > 0 ? Math.Max(0, Math.Min(1, (first - last) / first)) : 0;
                 Gauge(dc, L + 130, y + 13, 226, 12, frac, double.NaN, b);
-                T(dc, f.Gaps.Count == 0 ? "à passer" : done ? "acquis" : Math.Max(0, last).ToString("0.00", Fr) + " s à prendre", split - 18, y + 25, 17, f.Gaps.Count == 0 ? Muted : b, true, 1);
+                T(dc, f.Gaps.Count == 0 ? "à passer" : done ? "acquis" : Math.Max(0, last).ToString("0.00", CultureInfo.InvariantCulture) + " s à prendre", split - 18, y + 25, 17, f.Gaps.Count == 0 ? Muted : b, true, 1);
                 y += 42;
             }
             double refLap = r != null ? r.LapSec : 107.32;
@@ -428,7 +429,7 @@ namespace User.TeamPace
             const double x = split + 20;
             T(dc, "Meilleur tour", x, 32, 16, Muted);
             Fit(dc, double.IsNaN(best) ? "—" : Signed(best - refLap, "0.00") + " s", x, 80, 42, R - x, double.IsNaN(best) ? Faint : GapBrush(best - refLap), true);
-            if (!double.IsNaN(start) && !double.IsNaN(best)) T(dc, start - best > 0.005 ? "gagné " + (start - best).ToString("0.00", Fr) + " s" : "premier tour", x, 106, 17, start - best > 0.005 ? Green : Muted, true);
+            if (!double.IsNaN(start) && !double.IsNaN(best)) T(dc, start - best > 0.005 ? "gagné " + (start - best).ToString("0.00", CultureInfo.InvariantCulture) + " s" : "premier tour", x, 106, 17, start - best > 0.005 ? Green : Muted, true);
             Fit(dc, r != null ? r.Label : "Idéal de l'équipe", x, 130, 15, R - x, Muted);
         }
     }

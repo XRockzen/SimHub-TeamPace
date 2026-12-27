@@ -104,7 +104,7 @@ namespace User.TeamPace
                     if (s == null) continue;
                     own.Add(s);
                     if (e.Count > 1) common.Add(s);
-                    laps += s.TotalLaps; driving += CareerColumn.SessionDuration(s);
+                    laps += s.TotalLaps; driving += CareerStats.SessionDuration(s);
                     if (records[i] == 0 || s.BestLapTime.Ticks < records[i]) records[i] = s.BestLapTime.Ticks;
                 }
                 series.Add(new ProgressionChart.Series { Driver = _drivers[i], Sessions = own, IsCommon = common.Contains });
@@ -119,7 +119,7 @@ namespace User.TeamPace
             {
                 var e = ev;
                 var g = table.NewRow();
-                DriverTable.Place(g, Ui.T(e.Date == DateTime.MinValue ? "—" : e.Date.ToString("dd/MM/yy  HH:mm"), 12.5, Ui.Muted), 0);
+                DriverTable.Place(g, Ui.T(e.Date == DateTime.MinValue ? "—" : e.Date.ToString("dd/MM/yy  HH:mm"), 12, Ui.Muted), 0);
                 var info = new LmuSessionRow { Record = e.Any };
                 DriverTable.Place(g, Ui.Badge(info.TypeLabel, info.TypeBg), 1);
                 for (int i = 0; i < _drivers.Count; i++)
@@ -132,8 +132,8 @@ namespace User.TeamPace
                     var time = DriverTable.Time(one.BestLap, s.BestLapTime.Ticks, records[i], 2);
                     time.ToolTip = s.CarType;
                     DriverTable.Place(g, time, col);
-                    if (s.IsRace) DriverTable.Place(g, Ui.T(one.Position, 12.5, Ui.Muted), col + 1);
-                    DriverTable.Place(g, Ui.T(s.TotalLaps.ToString(), 12.5, Ui.Muted), col + 2);
+                    if (s.IsRace) DriverTable.Place(g, Ui.T(one.Position, 12, Ui.Muted), col + 1);
+                    DriverTable.Place(g, Ui.T(s.TotalLaps.ToString(), 12, Ui.Muted), col + 2);
                 }
                 var row = table.AddRow(g, e.Count > 1, x => chart.Highlight(e.Any), x => Open(_drivers[e.FirstDriver], e.Sessions[e.FirstDriver]));
                 foreach (var s in e.Sessions) if (s != null) rows[s] = row;

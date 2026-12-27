@@ -7,7 +7,7 @@ namespace User.TeamPace
 {
     /// <summary>
     /// What the three overlays share: one palette, one type scale and the same gauges, so they
-    /// read as one family. Text is placed by its baseline. Nothing is written smaller than 13.
+    /// read as one family. Text is placed by its baseline. Nothing is written smaller than 13 (11 at worst, for a name too long for its room).
     /// </summary>
     internal abstract class OverlayCanvas : FrameworkElement
     {
@@ -75,14 +75,14 @@ namespace User.TeamPace
             return T(dc, s, x, baseline, w > room ? Math.Max(11, size * room / w) : size, b, bold, align);
         }
 
-        protected static string Signed(double v, string format) { return (v < 0 ? "−" : "+") + Math.Abs(v).ToString(format, Fr); }
+        protected static string Signed(double v, string format) { return (v < 0 ? "−" : "+") + Math.Abs(v).ToString(format, CultureInfo.InvariantCulture); }
 
         protected static Brush GapBrush(double v) { return double.IsNaN(v) ? Faint : v <= 0 ? Green : Red; }
 
         protected static string Clock(double sec)
         {
             var t = TimeSpan.FromSeconds(Math.Max(0, sec));
-            return string.Format("{0}h{1:00}", (int)t.TotalHours, t.Minutes);
+            return string.Format("{0} h {1:00}", (int)t.TotalHours, t.Minutes);
         }
 
         /// <summary>A horizontal gauge, filled from 0 to 1, with a mark where it is needed (NaN: none).</summary>

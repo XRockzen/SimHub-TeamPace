@@ -55,15 +55,34 @@ namespace User.TeamPace
         }
     }
 
+    /// <summary>
+    /// How everything is written. A time is written as in the timing screens, with a point
+    /// (1:53.712, +0.634, 0.41 s); any other quantity in French, with a comma (3,05 L).
+    /// </summary>
     public static class Fmt
     {
+        public static readonly System.Globalization.CultureInfo Fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+        /// <summary>"1 tour", "3 tours": the plural of every word of the group, never "tour(s)".</summary>
+        public static string Count(int n, string words)
+        {
+            return n + " " + (n > 1 ? string.Join(" ", Array.ConvertAll(words.Split(' '), w => w.EndsWith("s") ? w : w + "s")) : words);
+        }
+
         public static string TotalTime(TimeSpan t)
         {
             if (t <= TimeSpan.Zero) return "—";
             int h = (int)t.TotalHours, min = t.Minutes;
-            if (h == 0) return string.Format("{0}min", min > 0 ? min : 1);
-            if (min == 0) return string.Format("{0}h", h);
-            return string.Format("{0}h {1:00}min", h, min);
+            if (h == 0) return string.Format("{0} min", min > 0 ? min : 1);
+            if (min == 0) return string.Format("{0} h", h);
+            return string.Format("{0} h {1:00}", h, min);
+        }
+
+        /// <summary>A moment of the race: "2 h 32", "0 h 07".</summary>
+        public static string RaceTime(double sec)
+        {
+            var t = TimeSpan.FromSeconds(Math.Max(0, sec));
+            return string.Format("{0} h {1:00}", (int)t.TotalHours, t.Minutes);
         }
 
         public static string Lap(TimeSpan t)
@@ -82,7 +101,7 @@ namespace User.TeamPace
 
         public static string Signed(TimeSpan t)
         {
-            return (t.Ticks < 0 ? "-" : "+") + Seconds(t);
+            return (t.Ticks < 0 ? "−" : "+") + Seconds(t);
         }
     }
 

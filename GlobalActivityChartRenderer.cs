@@ -31,28 +31,10 @@ namespace User.TeamPace
     {
         // ─── Layout ───────────────────────────────────────────────────────────
 
-        private const double ML = 32;
+        private const double ML = 44;
         private const double MR = 4;
         private const double MT = 6;
         private const double MB = 20;
-
-        // ─── 12-colour palette ────────────────────────────────────────────────
-
-        private static readonly Color[] Palette = new Color[]
-        {
-            Color.FromRgb(100, 200, 255),   // blue
-            Color.FromRgb(100, 220, 100),   // green
-            Color.FromRgb(255, 160,  60),   // orange
-            Color.FromRgb(220, 100, 220),   // purple
-            Color.FromRgb(255, 220,  60),   // yellow
-            Color.FromRgb(255, 100, 100),   // red
-            Color.FromRgb( 80, 220, 190),   // teal
-            Color.FromRgb(255, 140, 200),   // pink
-            Color.FromRgb(180, 220,  80),   // lime
-            Color.FromRgb(140, 100, 255),   // violet
-            Color.FromRgb(255, 190,  80),   // amber
-            Color.FromRgb(100, 200, 170),   // mint
-        };
 
         // ─── Tooltip hit zone (per-week column) ───────────────────────────────
 
@@ -86,8 +68,6 @@ namespace User.TeamPace
         // ─── Highlight state ──────────────────────────────────────────────────
 
         private string    _selectedTrack;   // click-pinned (null = none)
-        private string    _hoveredTrack;    // transient hover  (null = none)
-        private WrapPanel _legendPanel;     // kept for dynamic legend updates
 
         // ─── Canvas / data state ─────────────────────────────────────────────
 
@@ -156,7 +136,6 @@ namespace User.TeamPace
         {
             _selectedTrack = trackName;
             UpdateHighlight();
-            UpdateLegendHighlight(_hoveredTrack ?? _selectedTrack);
         }
 
         private Border    _tooltip;
@@ -178,7 +157,7 @@ namespace User.TeamPace
             _tracks = tracks;
 
             // Pre-compute tracks NOW (independent of canvas layout),
-            // so RenderLegend() always finds _tracks != null even if
+            // so that the colours are known even if
             // the canvas ActualWidth is still 0 at this point.
             if (_tracks == null)
                 ComputeTracks();
@@ -205,94 +184,6 @@ namespace User.TeamPace
             _canvas = null;
         }
 
-        /// <summary>
-        /// Update the data (e.g. after a game filter change) and re-render
-        /// without detaching/re-subscribing canvas events.
-        /// </summary>
-        public void SetData(List<ActivityLap> laps)
-        {
-            _laps          = laps ?? new List<ActivityLap>();
-            _tracks        = null;
-            _selectedTrack = null;
-            _hoveredTrack  = null;
-            ComputeTracks();   // pre-compute before canvas check in Render()
-            Render();
-        }
-
-        /// <summary>Render the colour legend into a WrapPanel with hover + click highlight.</summary>
-        public void RenderLegend(WrapPanel panel)
-        {
-            _legendPanel = panel;
-            panel.Children.Clear();
-            if (_tracks == null) ComputeTracks();
-            if (_tracks == null || _tracks.Count == 0) return;
-
-            for (int i = 0; i < _tracks.Count; i++)
-            {
-                var col       = Palette[i % Palette.Length];
-                var trackName = _tracks[i];   // capture for closures
-
-                var sp = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Margin      = new Thickness(0, 0, 8, 2),
-                    Cursor      = Cursors.Hand
-                };
-
-                var square = new Rectangle
-                {
-                    Width             = 9,
-                    Height            = 9,
-                    Fill              = new SolidColorBrush(col),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin            = new Thickness(0, 0, 3, 0)
-                };
-
-                var lbl = new TextBlock
-                {
-                    Text              = trackName,
-                    FontSize          = 9,
-                    Foreground        = new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    TextTrimming      = TextTrimming.CharacterEllipsis,
-                    MaxWidth          = 120
-                };
-
-                sp.Children.Add(square);
-                sp.Children.Add(lbl);
-
-                // Hover → transient highlight
-                sp.MouseEnter += (s, e) =>
-                {
-                    _hoveredTrack = trackName;
-                    UpdateHighlight();
-                };
-                sp.MouseLeave += (s, e) =>
-                {
-                    _hoveredTrack = null;
-                    UpdateHighlight();
-                };
-
-                // Click → toggle pin
-                sp.MouseLeftButtonDown += (s, e) =>
-                {
-                    if (string.Equals(_selectedTrack, trackName, StringComparison.OrdinalIgnoreCase))
-                        _selectedTrack = null;
-                    else
-                        _selectedTrack = trackName;
-                    UpdateHighlight();
-                    e.Handled = true;
-                };
-
-                panel.Children.Add(sp);
-            }
-
-            // Apply current highlight state (in case a track is already selected/hovered)
-            string currentActive = _hoveredTrack ?? _selectedTrack;
-            if (currentActive != null)
-                UpdateLegendHighlight(currentActive);
-        }
-
         // ─── Events ───────────────────────────────────────────────────────────
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e)
@@ -317,7 +208,7 @@ namespace User.TeamPace
 
             var z  = found.Value;
             var sb = new StringBuilder();
-            sb.AppendFormat("Sem. du {0}", z.Week.ToString("dd MMM yyyy"));
+            sb.AppendFormat("Semaine du {0}", z.Week.ToString("d MMMM yyyy"));
 
             var sorted = z.LapsPerTrack
                           .OrderByDescending(kv => kv.Value)
@@ -328,9 +219,9 @@ namespace User.TeamPace
             {
                 if (shown >= 6) { sb.Append("\n…"); break; }
                 if (UseHours)
-                    sb.AppendFormat("\n{0} · {1}", kv.Key, FormatHours(kv.Value));
+                    sb.AppendFormat("\n{0} · {1}", Circuits.Name(kv.Key), FormatHours(kv.Value));
                 else
-                    sb.AppendFormat("\n{0} · {1}", kv.Key, (int)kv.Value);
+                    sb.AppendFormat("\n{0} · {1}", Circuits.Name(kv.Key), (int)kv.Value);
                 shown++;
             }
             if (UseHours)
@@ -468,10 +359,10 @@ namespace User.TeamPace
             double y = ch - SliderH / 2 - 1;
             _sliderY = ch - SliderH;
             double x1 = SliderX(_vFirst), x2 = SliderX(_vLast + 1);
-            var track = new Rectangle { Width = _chartW, Height = 4, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Color.FromArgb(34, 255, 255, 255)) };
+            var track = new Rectangle { Width = _chartW, Height = 4, RadiusX = 2, RadiusY = 2, Fill = Ui.Track };
             Canvas.SetLeft(track, ML); Canvas.SetTop(track, y - 2);
             _canvas.Children.Add(track);
-            var span = new Rectangle { Width = Math.Max(2, x2 - x1), Height = 4, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Color.FromArgb(170, 120, 180, 255)) };
+            var span = new Rectangle { Width = Math.Max(2, x2 - x1), Height = 4, RadiusX = 2, RadiusY = 2, Fill = Ui.Accent };
             Canvas.SetLeft(span, x1); Canvas.SetTop(span, y - 2);
             _canvas.Children.Add(span);
             foreach (double hx in new[] { x1, x2 })
@@ -479,9 +370,8 @@ namespace User.TeamPace
                 var grip = new Border
                 {
                     Width = 9, Height = 15, CornerRadius = new CornerRadius(3),
-                    Background = new SolidColorBrush(Color.FromArgb(240, 205, 225, 255)),
-                    BorderBrush = new SolidColorBrush(Color.FromArgb(255, 70, 120, 190)), BorderThickness = new Thickness(1),
-                    Child = new Rectangle { Width = 1, Height = 7, Fill = new SolidColorBrush(Color.FromArgb(160, 40, 60, 90)) },
+                    Background = Ui.Text, BorderBrush = Ui.Accent, BorderThickness = new Thickness(1),
+                    Child = new Rectangle { Width = 1, Height = 7, Fill = Ui.Ink },
                 };
                 Canvas.SetLeft(grip, hx - 4.5); Canvas.SetTop(grip, y - 7.5);
                 _canvas.Children.Add(grip);
@@ -491,18 +381,18 @@ namespace User.TeamPace
             if (_vFirst > 0 || _vLast < total - 1 || _drag != 0)
             {
                 var from = _allWeeks[_vFirst];
-                string to = _vLast == total - 1 ? "aujourd'hui" : _allWeeks[_vLast].AddDays(6).ToString("d MMM yy");
+                string to = _vLast == total - 1 ? "à aujourd'hui" : "au " + _allWeeks[_vLast].AddDays(6).ToString("d MMM yy");
                 int weeks = _vLast - _vFirst + 1;
                 var lbl = new TextBlock
                 {
-                    Text = string.Format("Du {0:d MMM yy} à {1} · {2} sem.{3}", from, to, weeks, _drag == 0 ? "  (double-clic sur la barre : tout)" : ""),
-                    FontSize = 9,
-                    Foreground = new SolidColorBrush(Color.FromArgb(220, 170, 205, 255)),
+                    Text = string.Format("Du {0:d MMM yy} {1} · {2}", from, to, Fmt.Count(weeks, "semaine")),
+                    FontSize = 11,
+                    Foreground = Ui.Text,
                 };
                 var pill = new Border
                 {
                     Child = lbl, Padding = new Thickness(6, 1, 6, 2), CornerRadius = new CornerRadius(3), IsHitTestVisible = false,
-                    Background = new SolidColorBrush(Color.FromArgb(225, 22, 26, 36)),
+                    Background = Ui.Popup,
                 };
                 Canvas.SetLeft(pill, ML + 4); Canvas.SetTop(pill, 0);
                 _canvas.Children.Add(pill);
@@ -512,12 +402,11 @@ namespace User.TeamPace
         // ─── Highlight engine ─────────────────────────────────────────────────
 
         /// <summary>
-        /// Recolour bars and legend items according to the current
-        /// hover / selected state — no full re-render required.
+        /// Recolour the bars according to the current selection — no full re-render required.
         /// </summary>
         private void UpdateHighlight()
         {
-            string active = _hoveredTrack ?? _selectedTrack;   // hover wins over pin
+            string active = _selectedTrack;
 
             // ── Bars ─────────────────────────────────────────────────────────
             foreach (var kv in _barsByTrack)
@@ -532,32 +421,15 @@ namespace User.TeamPace
                     if (isActive)
                     {
                         if (hasCol)
-                            rect.Fill = new SolidColorBrush(Color.FromArgb(200, baseCol.R, baseCol.G, baseCol.B));
+                            rect.Fill = Ui.Frozen(Color.FromArgb(210, baseCol.R, baseCol.G, baseCol.B));
                     }
                     else
                     {
-                        rect.Fill = new SolidColorBrush(Color.FromArgb(50, 140, 140, 140));
+                        rect.Fill = Ui.Track;
                     }
                 }
             }
 
-            // ── Legend ───────────────────────────────────────────────────────
-            UpdateLegendHighlight(active);
-        }
-
-        private void UpdateLegendHighlight(string activeTrack)
-        {
-            if (_legendPanel == null || _tracks == null) return;
-
-            for (int i = 0; i < _legendPanel.Children.Count && i < _tracks.Count; i++)
-            {
-                var sp = _legendPanel.Children[i] as StackPanel;
-                if (sp == null) continue;
-
-                bool isActive = activeTrack == null ||
-                                string.Equals(_tracks[i], activeTrack, StringComparison.OrdinalIgnoreCase);
-                sp.Opacity = isActive ? 1.0 : 0.3;
-            }
         }
 
         // ─── Rendering ────────────────────────────────────────────────────────
@@ -660,6 +532,7 @@ namespace User.TeamPace
                 return;
             }
             if (maxVal <= 0) return;
+            if (UseHours) maxVal = Math.Ceiling(maxVal - 0.001);   // a whole number of hours at the top
 
             // ── Y grid ────────────────────────────────────────────────────────
             int ySteps = UseHours ? 4 : Math.Min((int)maxVal, 4);
@@ -671,21 +544,21 @@ namespace User.TeamPace
                 _canvas.Children.Add(new Line
                 {
                     X1 = ML, X2 = ML + chartW, Y1 = y, Y2 = y,
-                    Stroke          = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
+                    Stroke          = Ui.Line,
                     StrokeThickness = 1
                 });
 
                 if (step == 0 || step == ySteps)
                 {
-                    string lblText = UseHours ? FormatHours(yVal) : ((int)Math.Round(yVal)).ToString();
+                    string lblText = UseHours && step > 0 ? FormatHours(yVal) : ((int)Math.Round(yVal)).ToString();
                     var lbl = new TextBlock
                     {
                         Text       = lblText,
-                        FontSize   = 8,
-                        Foreground = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255))
+                        FontSize   = 11,
+                        Foreground = Ui.Faint
                     };
                     Canvas.SetLeft(lbl, 0);
-                    Canvas.SetTop(lbl,  y - 6);
+                    Canvas.SetTop(lbl,  Math.Max(0, y - 8));
                     _canvas.Children.Add(lbl);
                 }
             }
@@ -694,7 +567,7 @@ namespace User.TeamPace
             {
                 X1 = ML, X2 = ML + chartW,
                 Y1 = MT + chartH, Y2 = MT + chartH,
-                Stroke          = new SolidColorBrush(Color.FromArgb(80, 255, 255, 255)),
+                Stroke          = Ui.Axis,
                 StrokeThickness = 1
             });
 
@@ -702,10 +575,8 @@ namespace User.TeamPace
             double slotW = chartW / totalWeeks;
             double barW  = Math.Max(Math.Min(slotW * 0.85, 28.0), 1.5);
 
-            int labelEveryN = 1;
-            while (slotW * labelEveryN < 30) labelEveryN++;
-
             int prevMonth = -1, prevYear = -1;
+            double labelEnd = double.MinValue;   // where the last month written stops: they never touch
 
             for (int wi = 0; wi < totalWeeks; wi++)
             {
@@ -715,7 +586,7 @@ namespace User.TeamPace
                 double   slotX2 = slotX1 + slotW;
 
                 // Month label
-                if ((week.Month != prevMonth || week.Year != prevYear) && wi % labelEveryN == 0)
+                if (week.Month != prevMonth || week.Year != prevYear)
                 {
                     prevMonth = week.Month;
                     prevYear  = week.Year;
@@ -723,15 +594,18 @@ namespace User.TeamPace
                     var lbl = new TextBlock
                     {
                         Text       = week.ToString("MMM yy"),
-                        FontSize   = 8,
-                        Foreground = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255))
+                        FontSize   = 11,
+                        Foreground = Ui.Faint
                     };
-                    double lblX = slotCX - 14;
-                    if (lblX < ML)      lblX = ML;
-                    if (lblX + 30 > cw) lblX = cw - 30;
-                    Canvas.SetLeft(lbl, lblX);
-                    Canvas.SetTop(lbl,  MT + chartH + 4);
-                    _canvas.Children.Add(lbl);
+                    lbl.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    double lw = lbl.DesiredSize.Width, lblX = Math.Max(ML, Math.Min(cw - lw, slotCX - lw / 2));
+                    if (lblX >= labelEnd + 12)
+                    {
+                        labelEnd = lblX + lw;
+                        Canvas.SetLeft(lbl, lblX);
+                        Canvas.SetTop(lbl,  MT + chartH + 3);
+                        _canvas.Children.Add(lbl);
+                    }
                 }
 
                 // Tooltip hit zone (whole column)
@@ -762,11 +636,11 @@ namespace User.TeamPace
                     if (!weekData[week].TryGetValue(track, out count) || count <= 0) continue;
 
                     double barH    = chartH * count / maxVal;
-                    Color  col     = Palette[ti % Palette.Length];
+                    Color  col     = Ui.Series[ti % Ui.Series.Length];
                     double rectTop = yBottom - Math.Max(barH, 1);
 
                     // Determine initial fill based on current highlight state
-                    string active = _hoveredTrack ?? _selectedTrack;
+                    string active = _selectedTrack;
                     bool   isActive = active == null ||
                                      string.Equals(track, active, StringComparison.OrdinalIgnoreCase);
 
@@ -775,8 +649,8 @@ namespace User.TeamPace
                         Width  = barW,
                         Height = Math.Max(barH, 1),
                         Fill   = isActive
-                                    ? new SolidColorBrush(Color.FromArgb(200, col.R, col.G, col.B))
-                                    : new SolidColorBrush(Color.FromArgb(50, 140, 140, 140))
+                                    ? Ui.Frozen(Color.FromArgb(210, col.R, col.G, col.B))
+                                    : Ui.Track
                     };
                     Canvas.SetLeft(rect, barX);
                     Canvas.SetTop(rect,  rectTop);
@@ -809,16 +683,16 @@ namespace User.TeamPace
             // ── Tooltip overlay (must be last so it renders on top) ───────────
             _tooltipBody = new TextBlock
             {
-                FontSize     = 9,
-                Foreground   = Brushes.White,
+                FontSize     = 12,
+                Foreground   = Ui.Text,
                 Margin       = new Thickness(7, 5, 7, 5),
-                LineHeight   = 14,
+                LineHeight   = 16,
                 TextWrapping = TextWrapping.NoWrap
             };
             _tooltip = new Border
             {
-                Background       = new SolidColorBrush(Color.FromArgb(230, 16, 18, 28)),
-                BorderBrush      = new SolidColorBrush(Color.FromArgb(160, 120, 180, 255)),
+                Background       = Ui.Popup,
+                BorderBrush      = Ui.PopupEdge,
                 BorderThickness  = new Thickness(1),
                 CornerRadius     = new CornerRadius(4),
                 IsHitTestVisible = false,
@@ -868,9 +742,7 @@ namespace User.TeamPace
             int h = (int)hours;
             int m = (int)Math.Round((hours - h) * 60);
             if (m == 60) { h++; m = 0; }
-            if (h > 0 && m > 0) return string.Format("{0}h{1:D2}m", h, m);
-            if (h > 0) return string.Format("{0}h", h);
-            return string.Format("{0}m", Math.Max(m, 1));
+            return Fmt.TotalTime(new TimeSpan(h, Math.Max(m, h > 0 ? 0 : 1), 0));
         }
     }
 }

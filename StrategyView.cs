@@ -26,7 +26,7 @@ namespace User.TeamPace
         private static StrategyPlan _savedPlan;  // the plan _savedState is about
         private static string _savedState;       // its content when it was opened or saved
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-        private static readonly Brush StopBrush = Ui.Frozen(Color.FromRgb(0xFF, 0xC8, 0x57));
+        private static readonly Brush StopBrush = Ui.Amber;
 
         private readonly List<DriverView> _drivers;
         private StrategyEngine.Measures _measures;
@@ -162,7 +162,7 @@ namespace User.TeamPace
 
         private void RefreshMenu()
         {
-            _setupState.Text = string.Format(_plan.DurationMin % 60 == 0 ? "{0} h" : "{0}h{1:00}", _plan.DurationMin / 60, _plan.DurationMin % 60);
+            _setupState.Text = string.Format(_plan.DurationMin % 60 == 0 ? "{0} h" : "{0} h {1:00}", _plan.DurationMin / 60, _plan.DurationMin % 60);
             bool ok = _sim != null && _sim.Stints.Count > 0;
             _stopsState.Text = !ok ? "" : _sim.Stops.Count + (_sim.Stops.Count > 1 ? " arrêts" : " arrêt");
             _stopsState.Foreground = _sim != null && _sim.Warnings.Count > 0 ? Ui.Amber : Ui.Muted;
@@ -223,7 +223,7 @@ namespace User.TeamPace
 
         private void Setup()
         {
-            _body.Children.Add(Ui.PanelTitle("Course", "La course à préparer. Les relais et les arrêts en sont calculés dans « Déroulé ».", null));
+            _body.Children.Add(Ui.PanelTitle("Course", null, null, "Les relais et les arrêts sont calculés à partir de ces réglages, dans « Déroulé »."));
 
             var c = Ui.Section(_body, "Plan", null);
             var name = Box(_plan.Id ?? "", double.NaN);
@@ -363,7 +363,7 @@ namespace User.TeamPace
             Action<string, string> add = (value, label) =>
             {
                 var f = new StackPanel { Margin = new Thickness(28, 0, 0, 0) };
-                f.Children.Add(Ui.T(value, 20, Ui.Text, FontWeights.SemiBold));
+                f.Children.Add(Ui.T(value, 18, Ui.Text, FontWeights.SemiBold));
                 f.Children.Add(Ui.T(label, 12, Ui.Muted));
                 p.Children.Add(f);
             };
@@ -392,7 +392,7 @@ namespace User.TeamPace
                 {
                     BorderBrush = d.Brush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(10, 2, 10, 2),
                     Margin = new Thickness(6, 0, 0, 0), Background = Ui.Tint(d.Brush, 40), Cursor = Cursors.SizeAll,
-                    Child = Ui.T(d.Name + "  ·  " + Fmt.TotalTime(TimeSpan.FromSeconds(time)), 12.5, Brushes.White, FontWeights.SemiBold), ToolTip = "Son temps de conduite. Glissez ce pilote sur un relais pour qu'il le prenne.",
+                    Child = Ui.T(d.Name + "  ·  " + Fmt.TotalTime(TimeSpan.FromSeconds(time)), 12, Brushes.White, FontWeights.SemiBold), ToolTip = "Son temps de conduite. Glissez ce pilote sur un relais pour qu'il le prenne.",
                 };
                 var driverName = d.Name;
                 chip.MouseMove += (s, e) => { if (e.LeftButton == MouseButtonState.Pressed) DragDrop.DoDragDrop(chip, driverName, DragDropEffects.Copy); };
@@ -415,7 +415,7 @@ namespace User.TeamPace
             {
                 double w = h < hours ? 3600 : total - hours * 3600;
                 ticks.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.001, w), GridUnitType.Star) });
-                var t = Ui.T(w >= total / 40 ? h + " h" : "", 11.5, Ui.Faint);   // no room at the very end
+                var t = Ui.T(w >= total / 40 ? h + " h" : "", 12, Ui.Faint);   // no room at the very end
                 Grid.SetColumn(t, h);
                 ticks.Children.Add(t);
                 used += w;
@@ -447,9 +447,9 @@ namespace User.TeamPace
                              : before.Wheels == 0 ? (i == 0 ? "pneus de la qualif" : "mêmes pneus")
                              : StrategyEngine.WheelsLabel(before.Wheels) + (before.Tyres > 1 ? " neufs" : " neuf");
                 var text = new StackPanel { Margin = new Thickness(9, 6, 6, 6) };
-                text.Children.Add(Ui.T(d != null ? d.Name : st.Driver, 13.5, Brushes.White, FontWeights.Bold));
+                text.Children.Add(Ui.T(d != null ? d.Name : st.Driver, 13, Brushes.White, FontWeights.Bold));
                 text.Children.Add(Ui.T(string.Format("T{0}–T{1} · {2}", firstLap, firstLap + st.Laps - 1, Fmt.TotalTime(TimeSpan.FromSeconds(st.End - st.Start))), 12, Brushes.White));
-                text.Children.Add(Ui.T(tyres, 11.5, Ui.Frozen(Color.FromArgb(220, 255, 255, 255))));
+                text.Children.Add(Ui.T(tyres, 12, Ui.Text));
                 var box = new Border
                 {
                     Background = d != null ? d.Brush : Brushes.Gray, Child = text, AllowDrop = true, ClipToBounds = true,
@@ -503,14 +503,14 @@ namespace User.TeamPace
             var q = sim.Quali;
             var d = _drivers.Find(x => x.Name == q.Driver);
             var text = new StackPanel { Margin = new Thickness(9, 6, 6, 6) };
-            text.Children.Add(Ui.T(d != null ? d.Name : q.Driver, 13.5, Brushes.White, FontWeights.Bold));
+            text.Children.Add(Ui.T(d != null ? d.Name : q.Driver, 13, Brushes.White, FontWeights.Bold));
             text.Children.Add(Ui.T(string.Format("Qualif · ≈ {0} tours", q.Laps), 12, Brushes.White));
-            text.Children.Add(Ui.T(q.Stop0.Wheels == StrategyEngine.AllWheels ? "pneus neufs" : StrategyEngine.WheelsLabel(q.Stop0.Wheels) + " neufs", 11.5, Ui.Frozen(Color.FromArgb(220, 255, 255, 255))));
+            text.Children.Add(Ui.T(q.Stop0.Wheels == StrategyEngine.AllWheels ? "pneus neufs" : StrategyEngine.WheelsLabel(q.Stop0.Wheels) + " neufs", 12, Ui.Text));
             var brush = d != null ? d.Brush : (SolidColorBrush)Brushes.Gray;
             var box = new Border
             {
                 Background = Ui.Tint(brush, 110),
-                Child = text, AllowDrop = true, ClipToBounds = true, CornerRadius = new CornerRadius(6, 0, 0, 6), Cursor = Cursors.Hand,
+                Child = text, AllowDrop = true, ClipToBounds = true, CornerRadius = new CornerRadius(8, 0, 0, 8), Cursor = Cursors.Hand,
                 BorderBrush = brush, BorderThickness = new Thickness(1),
                 ToolTip = string.Format("Qualif : {0} min en piste, ≈ {1} tours\nL'usure de ces pneus est reportée sur le départ de la course (arrêt 1)\nClic : choisir le pilote · ou glisser un pilote dessus", _plan.QualiMin, q.Laps),
             };
@@ -544,10 +544,10 @@ namespace User.TeamPace
             bool selected = _selectedStop == -10 - number;
             var marker = new Border
             {
-                Background = selected ? StopBrush : Ui.Frozen(Color.FromRgb(0x1B, 0x1C, 0x20)), BorderBrush = StopBrush,
+                Background = selected ? StopBrush : Ui.Well, BorderBrush = StopBrush,
                 BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
                 Child = new TextBlock { Text = number.ToString(), FontWeight = FontWeights.Bold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                                        Foreground = selected ? Ui.Frozen(Color.FromRgb(0x22, 0x23, 0x28)) : StopBrush },
+                                        Foreground = selected ? Ui.Ink : StopBrush },
                 ToolTip = number == 0 ? "Arrêt 0 · pneus de la qualif\nClic pour le régler" : "Arrêt 1 · pneus du départ de la course\nClic pour le régler",
             };
             marker.MouseLeftButtonUp += (s, e) => { _selectedStop = -10 - number; Later(Rebuild); e.Handled = true; };
@@ -570,10 +570,10 @@ namespace User.TeamPace
             var stop = sim.Stops[index];
             bool selected = index == _selectedStop;
             var label = new TextBlock { Text = (index + sim.FirstStop).ToString(), FontWeight = FontWeights.Bold, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                                        Foreground = selected ? Ui.Frozen(Color.FromRgb(0x22, 0x23, 0x28)) : StopBrush };
+                                        Foreground = selected ? Ui.Ink : StopBrush };
             var marker = new Border
             {
-                Background = selected ? StopBrush : Ui.Frozen(Color.FromRgb(0x1B, 0x1C, 0x20)), BorderBrush = StopBrush,
+                Background = selected ? StopBrush : Ui.Well, BorderBrush = StopBrush,
                 BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4), Child = label, Cursor = Cursors.SizeWE,
                 ToolTip = string.Format(Inv, "Arrêt {0} · T{1} · {2}{3}\nGlisser pour le déplacer · clic pour le régler", index + sim.FirstStop, stop.Lap, Clock(stop.At), stop.LapChosen ? " · déplacé à la main" : ""),
             };
@@ -591,7 +591,7 @@ namespace User.TeamPace
                 dragging = true;
                 target = LapAt(blocks, line, pos.X);
                 label.Text = "T" + target;
-                label.FontSize = 10;
+                label.FontSize = 11;
             };
             marker.MouseLeftButtonUp += (s, e) =>
             {
@@ -651,7 +651,7 @@ namespace User.TeamPace
             Grid.SetColumn(tyres, 1);
             g.Children.Add(tyres);
             p.Children.Add(g);
-            return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7), Padding = new Thickness(16, 12, 16, 14), Margin = new Thickness(0, 0, 0, 12),
+            return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 12, 16, 14), Margin = new Thickness(0, 0, 0, 12),
                                 BorderBrush = StopBrush, BorderThickness = new Thickness(3, 0, 0, 0), Child = p };
         }
 
@@ -672,7 +672,7 @@ namespace User.TeamPace
             }, Rebuild);
             lap.Children.Add(box);
             if (s.LapChosen) lap.Children.Add(Auto("Revenir au tour automatique", () => MoveStop(i, -1)));
-            lap.Children.Add(Ui.T("   vers " + Clock(s.At), 12.5, Ui.Muted));
+            lap.Children.Add(Ui.T("   vers " + Clock(s.At), 12, Ui.Muted));
             Ui.Row(rows, "Tour", "Vous pouvez aussi glisser l'arrêt sur la frise. Vide : le plus tard possible.", lap, null);
             Ui.Row(rows, sim.EnergyMode ? "Énergie en sortie" : "Essence en sortie", "Le niveau demandé dans le menu des stands de LMU. Vide : le plein, ou juste ce qu'il faut pour finir au dernier arrêt.",
                    LevelBox(i, s, i == sim.Stops.Count - 1, sim.EnergyMode), null);
@@ -743,7 +743,7 @@ namespace User.TeamPace
                 {
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(widths[i], GridUnitType.Star) });
                     var d = i == 5 && !head ? _drivers.Find(x => x.Name == cells[i]) : null;
-                    var t = Ui.T(cells[i], head ? 12 : 13, head ? Ui.Faint : d != null ? Ui.Light(d.Brush) : i == 0 && on ? StopBrush : Ui.Text, i == 0 && !head ? FontWeights.Bold : FontWeights.Normal);
+                    var t = Ui.T(cells[i], head ? 12 : 13, head ? Ui.Muted : d != null ? Ui.Light(d.Brush) : i == 0 && on ? StopBrush : Ui.Text, i == 0 && !head ? FontWeights.Bold : FontWeights.Normal);
                     t.Margin = new Thickness(i == 0 ? 16 : 8, 0, i == cells.Length - 1 ? 16 : 8, 0);
                     if (i == cells.Length - 1) t.HorizontalAlignment = HorizontalAlignment.Right;
                     Grid.SetColumn(t, i);
@@ -768,13 +768,13 @@ namespace User.TeamPace
                 var s = sim.Stops[i];
                 table.Children.Add(row(new[] { (i + sim.FirstStop).ToString(), s.Lap.ToString(), Clock(s.At), s.Level.ToString("0", Inv) + unit, StrategyEngine.WheelsLabel(s.Wheels), s.NextDriver, s.Lost.ToString("0", Inv) + " s" }, i));
             }
-            return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7), Child = table, ClipToBounds = true };
+            return new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(8), Child = table, ClipToBounds = true };
         }
 
         private static bool ClockGiven { get { TimeSpan t; return StrategyPlan.TryClock(_plan.StartClock, out t); } }
 
         private static readonly string[] WheelNames = { "Avant gauche", "Avant droit", "Arrière gauche", "Arrière droit" };
-        private static readonly Brush NewTyre = Ui.Frozen(Color.FromRgb(0x42, 0xA5, 0xF5));
+        private static readonly Brush NewTyre = Ui.Info;
 
         /// <summary>
         /// The car seen from above: each tyre coloured by what is left of it when the car comes
@@ -787,13 +787,13 @@ namespace User.TeamPace
             var g = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
             foreach (var w in new[] { 40.0, 8, 24, 8, 40 }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
             foreach (var h in new[] { 22.0, 8, 22 }) g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(h) });
-            var body = new Border { CornerRadius = new CornerRadius(8, 8, 5, 5), Background = Ui.Frozen(Color.FromArgb(20, 255, 255, 255)),
-                                    BorderBrush = Ui.Frozen(Color.FromArgb(51, 255, 255, 255)), BorderThickness = new Thickness(1), Margin = new Thickness(0, -2, 0, -2) };
+            var body = new Border { CornerRadius = new CornerRadius(8, 8, 5, 5), Background = Ui.HeaderBg,
+                                    BorderBrush = Ui.Edge, BorderThickness = new Thickness(1), Margin = new Thickness(0, -2, 0, -2) };
             Grid.SetColumn(body, 2); Grid.SetRowSpan(body, 3);
             g.Children.Add(body);
             foreach (var row in new[] { 0, 2 })
             {
-                var axle = new Border { Height = 2, Background = Ui.Frozen(Color.FromArgb(51, 255, 255, 255)), VerticalAlignment = VerticalAlignment.Center };
+                var axle = new Border { Height = 2, Background = Ui.Edge, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(axle, 1); Grid.SetColumnSpan(axle, 3); Grid.SetRow(axle, row);
                 g.Children.Add(axle);
             }
@@ -843,10 +843,7 @@ namespace User.TeamPace
         /// <summary>Green while the tyre is fresh, amber halfway to the limit, coral past it.</summary>
         private static Color WearColor(double worn)
         {
-            double k = Math.Max(0, Math.Min(1, worn / StrategyEngine.WearLimit));
-            var green = Color.FromRgb(0x4C, 0xAF, 0x7D); var amber = Color.FromRgb(0xF2, 0xB1, 0x3C); var coral = Color.FromRgb(0xEF, 0x6C, 0x5A);
-            Func<Color, Color, double, Color> mix = (a, b, t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
-            return k < 0.5 ? mix(green, amber, k * 2) : mix(amber, coral, (k - 0.5) * 2);
+            return Ui.Scale(worn / StrategyEngine.WearLimit);
         }
 
         /// <summary>
@@ -885,7 +882,7 @@ namespace User.TeamPace
                 };
                 row.Children.Add(reset);
             }
-            var added = Ui.T(string.Format(Inv, "   +{0:0} {1} à l'arrêt", energy ? s.EnergyPct : s.FuelL, unit), 12.5, Ui.Muted);
+            var added = Ui.T(string.Format(Inv, "   +{0:0} {1} à l'arrêt", energy ? s.EnergyPct : s.FuelL, unit), 12, Ui.Muted);
             if (energy) added.ToolTip = string.Format(Inv, "Environ {0:0} L d'essence", s.FuelL);
             row.Children.Add(added);
             return row;
@@ -935,7 +932,7 @@ namespace User.TeamPace
                 _raceId = ((LmuSessionRecord)((ComboBoxItem)pick.SelectedItem).Tag).FileId;
                 Later(Rebuild);
             };
-            _body.Children.Add(Ui.PanelTitle("Analyse de course", "Une course courue, comparée au plan ouvert et aux autres voitures.", pick));
+            _body.Children.Add(Ui.PanelTitle("Analyse de course", null, pick, "Une course courue, comparée au plan ouvert et aux autres voitures."));
             _body.Children.Add(new RaceReviewView(_drivers, race, _plan));
         }
 
@@ -943,7 +940,7 @@ namespace User.TeamPace
 
         private void Data()
         {
-            _body.Children.Add(Ui.PanelTitle("Données mesurées", "Relevées sur les séances de l'équipe. Tapez une valeur pour la remplacer (en jaune), effacez-la pour revenir à la mesure.", null));
+            _body.Children.Add(Ui.PanelTitle("Données mesurées", null, null, "Relevées sur les séances de l'équipe. Tapez une valeur pour la remplacer (en jaune), effacez-la pour revenir à la mesure."));
             var drivers = _measures.Drivers.FindAll(d => _plan.Drivers.Contains(d.Driver.Name));
 
             var c = Ui.Section(_body, "Par pilote", null);
@@ -972,7 +969,7 @@ namespace User.TeamPace
                 if (p == StrategyEngine.FuelRate && drivers.Count > 0)
                 {
                     double ve = drivers[0].Values[StrategyEngine.Energy].Value, fuel = drivers[0].Values[StrategyEngine.Fuel].Value;
-                    if (ve > 0 && fuel > 0) help += string.Format(Inv, "\nEnviron {0:0.0} % d'énergie par seconde ({1} : {2:0.00} L par %)", v.Value / (fuel / ve), drivers[0].Driver.Name, fuel / ve);
+                    if (ve > 0 && fuel > 0) help += string.Format(Fmt.Fr, "\nEnviron {0:0.0} % d'énergie par seconde ({1} : {2:0.00} L par %)", v.Value / (fuel / ve), drivers[0].Driver.Name, fuel / ve);
                 }
                 var box = ValueBox(p, "", v);
                 box.Width = 116;
@@ -1036,8 +1033,8 @@ namespace User.TeamPace
         {
             if (param == StrategyEngine.Pace) return Fmt.LapSec(v);
             if (double.IsNaN(v)) return "";
-            if (param == StrategyEngine.TyreLife || param == StrategyEngine.LaneLoss || param == StrategyEngine.Tyres4 || param == StrategyEngine.StopReal) return v.ToString("0", Inv);
-            return v.ToString(param == StrategyEngine.Degradation ? "0.000" : "0.00", Inv);
+            if (param == StrategyEngine.TyreLife || param == StrategyEngine.LaneLoss || param == StrategyEngine.Tyres2 || param == StrategyEngine.Tyres4 || param == StrategyEngine.StopReal) return v.ToString("0", Inv);
+            return param == StrategyEngine.Degradation ? v.ToString("0.000", Inv) : v.ToString("0.00", Fmt.Fr);
         }
 
         private static bool TryParse(string param, string text, out double v)
@@ -1063,8 +1060,7 @@ namespace User.TeamPace
             TimeSpan start;
             if (StrategyPlan.TryClock(_plan.StartClock, out start))
                 return (start + TimeSpan.FromSeconds(raceSec)).ToString(@"hh\:mm");
-            var t = TimeSpan.FromSeconds(Math.Max(0, raceSec));
-            return string.Format("{0}h{1:00}", (int)t.TotalHours, t.Minutes);
+            return Fmt.RaceTime(raceSec);
         }
 
         private static string Duration(double sec)
@@ -1075,13 +1071,13 @@ namespace User.TeamPace
 
         private static UIElement Warning(string text)
         {
-            return new TextBlock { Text = "⚠ " + text, Foreground = Ui.Amber, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+            return new TextBlock { Text = "⚠ " + text, Foreground = Ui.Amber, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         }
 
         private static TextBox Box(string text, double width)
         {
             return new TextBox { Text = text, Width = width, Height = 26, FontSize = 13, VerticalContentAlignment = VerticalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, 
-                                 Background = Ui.Frozen(Color.FromArgb(60, 0, 0, 0)), Foreground = Ui.Text, CaretBrush = Brushes.White, Padding = new Thickness(4, 0, 4, 0), BorderBrush = Ui.Frozen(Color.FromArgb(70, 255, 255, 255)) };
+                                 Background = Ui.Field, Foreground = Ui.Text, CaretBrush = Brushes.White, Padding = new Thickness(4, 0, 4, 0), BorderBrush = Ui.Axis };
         }
 
         /// <summary>Applies what was typed when the box is left or Enter pressed; red when it can't be read, nothing when unchanged.</summary>

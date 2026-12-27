@@ -11,7 +11,7 @@ namespace User.TeamPace
         public TrackModel.Corner Corner;
         public int Sector;               // index in the track model's corner sectors
         public double A, B;             // sector bounds, lap distance
-        public string Phase;            // "FREINAGE", "CORDE", "SORTIE", "RÉGULARITÉ"
+        public string Phase;            // "freinage", "corde", "sortie", "régularité"
         public string Message;          // "Freine 15 m plus tard"
         public string Spoken;           // the same, written to be read aloud
         public double RefSector, RefBrake = double.NaN, RefMinSpeed;
@@ -192,14 +192,14 @@ namespace User.TeamPace
             double line = Diff(rp.ApexLateral, mp.ApexLateral);   // + : the reference is further right
             if (p.Against == "régularité")
             {
-                f.Phase = "RÉGULARITÉ";
+                f.Phase = "régularité";
                 f.Message = "Même freinage à chaque tour";
             }
             else
             {
                 double[] loss = { mp.Brake - rp.Brake, mp.Mid - rp.Mid, mp.Exit - rp.Exit };
                 int phase = CoachingEngine.Worst(loss);
-                f.Phase = phase == 0 ? "FREINAGE" : phase == 1 ? "CORDE" : "SORTIE";
+                f.Phase = phase == 0 ? "freinage" : phase == 1 ? "corde" : "sortie";
                 // The clearest difference, those of the costly phase first: one instruction, never a vague one
                 var said = new List<KeyValuePair<double, string>>();
                 Action<double, double, int, string> add = (v, unit, ph, text) =>

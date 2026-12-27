@@ -43,7 +43,7 @@ namespace User.TeamPace
         public int      TotalLaps       { get; set; }
         public int      Pitstops        { get; set; }
         public int      CarLaps         { get; set; }  // laps of the whole car (team races: every driver)
-        public string   TeamDrivers     { get; set; }  // "Amaury Marin 74 · Pascal Marin 52" when the car was shared
+        public string   TeamDrivers     { get; set; }  // "Alex 74 · Sam 52" when the car was shared
         public RaceField Field          { get; set; }  // races: every car, stored apart (LmuSessionStore.GetField)
         [Newtonsoft.Json.JsonIgnore]
         public TeamRace  Race           { get; set; }  // races: the whole car, shared with the crew (TeamRaceStore)
@@ -63,7 +63,7 @@ namespace User.TeamPace
         public bool IsCrew     { get { return !string.IsNullOrEmpty(TeamDrivers); } }
         /// <summary>"Hors ligne", "En ligne" or "Équipage" (online, the car shared with teammates).</summary>
         public string Mode     { get { return IsCrew ? "Équipage" : IsOnline ? "En ligne" : "Hors ligne"; } }
-        public string ModeBg   { get { return IsCrew ? "#FF5E4B8B" : IsOnline ? "#FF1F6FB5" : "#FF55585F"; } }
+        public string ModeBg   { get { return IsCrew ? Tags.Crew : IsOnline ? Tags.Online : Tags.Offline; } }
         public bool IsFullSim  { get { return DamageMult >= 1.0f && FuelMult >= 1.0f && TireMult >= 1.0f; } }
         public bool IsFinished { get { return string.Equals(FinishStatus, "Finished Normally", StringComparison.OrdinalIgnoreCase); } }
         public int  PositionsGained { get { return GridPos > 0 && Position > 0 ? GridPos - Position : 0; } }

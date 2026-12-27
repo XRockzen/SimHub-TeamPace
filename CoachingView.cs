@@ -56,7 +56,7 @@ namespace User.TeamPace
         private void Run()
         {
             _body.Children.Clear();
-            _body.Children.Add(new TextBlock { Text = "Analyse des tours…", Foreground = Ui.Faint, FontStyle = FontStyles.Italic, FontSize = 13, Margin = new Thickness(4, 20, 0, 0) });
+            _body.Children.Add(new TextBlock { Text = "Analyse des tours…", Foreground = Ui.Muted, FontSize = 13, Margin = new Thickness(4, 20, 0, 0) });
             var subject = _subject;
             Task.Run(() =>
             {
@@ -134,7 +134,7 @@ namespace User.TeamPace
                 _body.Children.Add(new TextBlock
                 {
                     Text = r.Error + "\n\nLa télémétrie de LMU est extraite à la fin de chaque session et avec « ⟳ Tout mettre à jour ».",
-                    Foreground = Ui.Muted, FontSize = 13.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 20, 0, 0), MaxWidth = 700,
+                    Foreground = Ui.Muted, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 20, 0, 0), MaxWidth = 700,
                     HorizontalAlignment = HorizontalAlignment.Left,
                 });
                 return;
@@ -178,7 +178,7 @@ namespace User.TeamPace
             {
                 var p = new StackPanel { Margin = new Thickness(26, 0, 0, 0), Background = Brushes.Transparent, ToolTip = tip };
                 p.Children.Add(Ui.T(label, 12, Ui.Muted));
-                p.Children.Add(Ui.T(double.IsNaN(time) ? "—" : Fmt.LapSec(time), 17, colour, FontWeights.SemiBold));
+                p.Children.Add(Ui.T(double.IsNaN(time) ? "—" : Fmt.LapSec(time), 16, colour, FontWeights.SemiBold));
                 line.Children.Add(p);
             };
             add("Tour idéal", r.Ideal, Ui.Amber, "Le meilleur passage de chacun, virage par virage");
@@ -195,12 +195,12 @@ namespace User.TeamPace
             var num = new Border
             {
                 Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Ui.Amber, Margin = new Thickness(0, 0, 10, 0),
-                Child = new TextBlock { Text = p.Rank.ToString(), FontWeight = FontWeights.Bold, FontSize = 14, Foreground = Ui.Frozen(Color.FromRgb(0x22, 0x23, 0x28)),
+                Child = new TextBlock { Text = p.Rank.ToString(), FontWeight = FontWeights.Bold, FontSize = 14, Foreground = Ui.Ink,
                                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             };
             DockPanel.SetDock(num, Dock.Left);
             head.Children.Add(num);
-            var gain = Ui.T(string.Format(Inv, "−{0:0.00} s", p.Gain), 17, Ui.Amber, FontWeights.Bold);
+            var gain = Ui.T(string.Format(Inv, "−{0:0.00} s", p.Gain), 16, Ui.Amber, FontWeights.Bold);
             DockPanel.SetDock(gain, Dock.Right);
             head.Children.Add(gain);
             var name = new StackPanel { Orientation = Orientation.Horizontal };
@@ -221,8 +221,8 @@ namespace User.TeamPace
             for (int i = 0; i < 3; i++)
             {
                 double share = Math.Max(0, p.PhaseLoss[i]) / worst;
-                var c = share > 0.66 ? Color.FromRgb(0xFF, 0x8A, 0x65) : share > 0.33 ? Color.FromRgb(0x8D, 0x6E, 0x63) : Color.FromRgb(0x3A, 0x3B, 0x42);
-                bars.Children.Add(new Border { Height = 8, CornerRadius = new CornerRadius(3), Background = Ui.Frozen(c), Margin = new Thickness(0, 0, 4, 0) });
+                var c = share > 0.66 ? Ui.Alert : share > 0.33 ? Ui.Tint(Ui.Alert, 110) : Ui.Track;
+                bars.Children.Add(new Border { Height = 8, CornerRadius = new CornerRadius(3), Background = c, Margin = new Thickness(0, 0, 4, 0) });
                 labels.Children.Add(Ui.T(string.Format(Inv, "{0} {1:0.00}", names[i], Math.Max(0, p.PhaseLoss[i])), 11, Ui.Muted));
             }
             phases.Children.Add(bars);
@@ -234,12 +234,11 @@ namespace User.TeamPace
             var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             foreach (var e in p.Evidence.OrderBy(x => x.Verdict))
             {
-                var bg = e.Verdict < 0 ? Color.FromArgb(46, 239, 138, 99) : e.Verdict > 0 ? Color.FromArgb(36, 102, 187, 106) : Color.FromArgb(30, 255, 255, 255);
-                var fg = e.Verdict < 0 ? Color.FromRgb(0xF5, 0xB4, 0x9B) : e.Verdict > 0 ? Color.FromRgb(0x9F, 0xD3, 0xA2) : Color.FromRgb(0xD5, 0xD7, 0xDD);
+                var bg = e.Verdict < 0 ? Ui.AlertSoft : e.Verdict > 0 ? Ui.GreenSoft : Ui.HeaderBg;
                 var chip = new Border
                 {
-                    Background = Ui.Frozen(bg), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6),
-                    Child = new TextBlock { Text = e.Text, FontSize = 12, Foreground = Ui.Frozen(fg) },
+                    Background = bg, CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6),
+                    Child = new TextBlock { Text = e.Text, FontSize = 12, Foreground = Ui.Text },
                 };
                 chips.Children.Add(chip);
             }
@@ -294,7 +293,7 @@ namespace User.TeamPace
                 foreach (var w in widths) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
                 for (int i = 0; i < cells.Length; i++)
                 {
-                    var t = Ui.T(cells[i], head ? 12 : 13, head ? Ui.Faint : (i == 4 ? color : Ui.Text));
+                    var t = Ui.T(cells[i], head ? 12 : 13, head ? Ui.Muted : (i == 4 ? color : Ui.Text));
                     t.Margin = new Thickness(6, 0, 6, 0);
                     Grid.SetColumn(t, i);
                     g.Children.Add(t);

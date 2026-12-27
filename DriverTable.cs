@@ -97,7 +97,7 @@ namespace User.TeamPace
         /// <summary>Adds a row: hover, one click selects it, a double click opens it.</summary>
         public Border AddRow(Grid g, bool tinted, Action<MouseButtonEventArgs> selected, Action<MouseButtonEventArgs> opened)
         {
-            var normal = tinted ? Ui.Frozen(Color.FromArgb(14, 255, 200, 87)) : Brushes.Transparent;
+            var normal = tinted ? Ui.Shared : Brushes.Transparent;
             var row = new Border { Child = g, Background = normal, Tag = normal, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = Cursors.Hand };
             row.MouseEnter += (s, e) => { if (_selected != row && !tinted) row.Background = Ui.Hover; };
             row.MouseLeave += (s, e) => { if (_selected != row) row.Background = normal; };
@@ -154,7 +154,7 @@ namespace User.TeamPace
             var t = Ui.T(null);
             bool first = timed > 1 && ticks > 0 && ticks == best;
             t.Inlines.Add(new Run(text) { Foreground = first ? Ui.Green : Ui.Text, FontWeight = first ? FontWeights.Bold : FontWeights.Normal });
-            if (first) t.Inlines.Add(new Run("  ★") { Foreground = Ui.Green, FontSize = 11.5 });
+            if (first) t.Inlines.Add(new Run("  ★") { Foreground = Ui.Green, FontSize = 12 });
             else if (timed > 1 && ticks > 0) t.Inlines.Add(new Run("  +" + Fmt.Seconds(TimeSpan.FromTicks(ticks - best))) { Foreground = Ui.Red, FontSize = 12 });
             return t;
         }
@@ -222,7 +222,7 @@ namespace User.TeamPace
             {
                 var d = _drivers[i];
                 var line = new DockPanel { LastChildFill = false };
-                var name = Ui.T(d.Name, 13.5, Ui.Light(d.Brush), FontWeights.SemiBold);
+                var name = Ui.T(d.Name, 13, Ui.Light(d.Brush), FontWeights.SemiBold);
                 name.ToolTip = d.Name;
                 line.Children.Add(name);
                 var note = Ui.T("", 12, Ui.Muted);
@@ -235,12 +235,12 @@ namespace User.TeamPace
                 names.Children.Add(band);
             }
             if (_relay) { Grid.SetColumnSpan(all, titles.ColumnDefinitions.Count); names.Children.Add(all); }
-            for (int i = 0; i < titles.ColumnDefinitions.Count; i++) Place(titles, Ui.T(ColAt(i).Title, 12, Ui.Faint), i);
+            for (int i = 0; i < titles.ColumnDefinitions.Count; i++) Place(titles, Ui.T(ColAt(i).Title, 12, Ui.Muted), i);
             titles.MinHeight = 26;
             var both = new StackPanel();
             both.Children.Add(names);
             both.Children.Add(titles);
-            return new Border { Background = Ui.HeaderBg, CornerRadius = new CornerRadius(7, 7, 0, 0), Child = both };
+            return new Border { Background = Ui.HeaderBg, CornerRadius = new CornerRadius(8, 8, 0, 0), Child = both };
         }
     }
 }

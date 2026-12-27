@@ -16,9 +16,9 @@ namespace User.TeamPace
     internal class RaceFieldView : StackPanel
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-        private static readonly Brush Blue = Ui.Frozen(Color.FromRgb(0x5A, 0xA9, 0xF0));
-        private static readonly Brush UsRow = Ui.Frozen(Color.FromArgb(30, 255, 200, 87));
-        private static readonly Brush RefRow = Ui.Frozen(Color.FromArgb(26, 0x5A, 0xA9, 0xF0));
+        private static readonly Brush Blue = Ui.Info;
+        private static readonly Brush UsRow = Ui.Selected;
+        private static readonly Brush RefRow = Ui.AccentSoft;
 
         private readonly List<CarRun> _all;
         private readonly CarRun _us;
@@ -111,10 +111,10 @@ namespace User.TeamPace
             legend.Children.Add(Swatch(StopLine.SwapBrush, "arrêt avec changement de pilote"));
             legend.Children.Add(Swatch(Blue, "arrêt"));
             legend.Children.Add(Swatch(StopLine.LostBrush, "temps perdu en piste"));
-            legend.Children.Add(Ui.T("   largeur = temps perdu", 12, Ui.Faint));
+            legend.Children.Add(Ui.T("   largeur : temps perdu", 12, Ui.Faint));
             DockPanel.SetDock(legend, Dock.Right);
             head.Children.Add(legend);
-            head.Children.Add(Ui.T("Toutes les voitures", 15, Ui.Text, FontWeights.SemiBold));
+            head.Children.Add(Ui.T("Toutes les voitures", 14, Ui.Text, FontWeights.SemiBold));
             _body.Children.Add(head);
             _body.Children.Add(Table());
 
@@ -132,7 +132,7 @@ namespace User.TeamPace
             pick("Aucune", "Seulement notre voiture", () => _shown.Clear());
             DockPanel.SetDock(picks, Dock.Right);
             chartHead.Children.Add(picks);
-            chartHead.Children.Add(Ui.T("Écart au premier, tour par tour", 15, Ui.Text, FontWeights.SemiBold));
+            chartHead.Children.Add(Ui.T("Écart au premier, tour par tour", 14, Ui.Text, FontWeights.SemiBold));
             _body.Children.Add(chartHead);
             var cars = GapCars();
             _body.Children.Add(Ui.Card(new GapChart(cars, ClassRuns.FirstOrDefault(), _us) { Height = Math.Max(280, cars.Count * 16 + 40) }, new Thickness(10)));
@@ -141,7 +141,7 @@ namespace User.TeamPace
         private UIElement ClassBar()
         {
             var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-            bar.Children.Add(new TextBlock { Text = "Catégorie :", FontSize = 12.5, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            bar.Children.Add(new TextBlock { Text = "Catégorie", FontSize = 12, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
             var classes = _all.GroupBy(r => r.Car.CarClass).OrderBy(g => g.Min(r => r.Car.Position <= 0 ? 999 : r.Car.Position));
             foreach (var g in classes)
             {
@@ -167,7 +167,7 @@ namespace User.TeamPace
 
         private static UIElement Note(string text)
         {
-            return new TextBlock { Text = text, FontSize = 13, Foreground = Ui.Muted, FontStyle = FontStyles.Italic, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap };
+            return new TextBlock { Text = text, FontSize = 13, Foreground = Ui.Muted, Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap };
         }
 
         // ═══ Where the time went, against the reference ══════════════════════
@@ -175,8 +175,8 @@ namespace User.TeamPace
         private UIElement Breakdown()
         {
             var p = new StackPanel();
-            p.Children.Add(Ui.T("Où le temps est parti", 15, Ui.Text, FontWeights.SemiBold));
-            var vs = Ui.T("face à " + _ref.Label + "  (P" + _ref.ClassPosition + ")", 12.5, Blue);
+            p.Children.Add(Ui.T("Où le temps est parti", 14, Ui.Text, FontWeights.SemiBold));
+            var vs = Ui.T("face à " + _ref.Label + "  (P" + _ref.ClassPosition + ")", 12, Blue);
             vs.Margin = new Thickness(0, 2, 0, 10);
             p.Children.Add(vs);
 
@@ -185,7 +185,7 @@ namespace User.TeamPace
             double other = _us.OtherLoss - _ref.OtherLoss;
             var items = new[]
             {
-                Tuple.Create("Rythme", pace, string.Format(Inv, "{0:+0.00;-0.00} s au tour × {1} tours", _us.Pace - _ref.Pace, _us.Laps)),
+                Tuple.Create("Rythme", pace, string.Format(Inv, "{0:+0.00;−0.00} s au tour × {1} tours", _us.Pace - _ref.Pace, _us.Laps)),
                 Tuple.Create("Arrêts", pit, string.Format("{0} arrêts contre {1}", _us.Stops.Count, _ref.Stops.Count)),
                 Tuple.Create("Hors arrêts", other, "sorties, contacts, trafic, tours lents"),
             };
@@ -199,7 +199,7 @@ namespace User.TeamPace
             foreach (var it in items)
             {
                 g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var label = Ui.T(it.Item1, 13.5);
+                var label = Ui.T(it.Item1, 13);
                 label.ToolTip = it.Item3;
                 Grid.SetRow(label, row);
                 g.Children.Add(label);
@@ -207,16 +207,16 @@ namespace User.TeamPace
                 var track = new Grid { Height = 16, Margin = new Thickness(6, 5, 6, 5), ToolTip = it.Item3 };
                 track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Abs(it.Item2) / max, GridUnitType.Star) });
                 track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - Math.Abs(it.Item2) / max, GridUnitType.Star) });
-                track.Children.Add(new Border { Background = it.Item2 > 0 ? Ui.Red : Ui.Green, CornerRadius = new CornerRadius(3), Opacity = 0.85 });
+                track.Children.Add(new Border { Background = it.Item2 > 0 ? Ui.Alert : Ui.Green, CornerRadius = new CornerRadius(3) });
                 Grid.SetRow(track, row); Grid.SetColumn(track, 1);
                 g.Children.Add(track);
 
-                var v = Ui.T(Signed(it.Item2), 13.5, it.Item2 > 0 ? Ui.Red : Ui.Green, FontWeights.SemiBold);
+                var v = Ui.T(Signed(it.Item2), 13, it.Item2 > 0 ? Ui.Red : Ui.Green, FontWeights.SemiBold);
                 v.HorizontalAlignment = HorizontalAlignment.Right;
                 Grid.SetRow(v, row); Grid.SetColumn(v, 2);
                 g.Children.Add(v);
 
-                var sub = Ui.T(it.Item3, 11.5, Ui.Faint);
+                var sub = Ui.T(it.Item3, 12, Ui.Faint);
                 sub.Margin = new Thickness(0, -3, 0, 6);
                 g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Grid.SetRow(sub, row + 1); Grid.SetColumn(sub, 0); Grid.SetColumnSpan(sub, 3);
@@ -229,8 +229,8 @@ namespace User.TeamPace
             int lapsDown = _ref.Laps - _us.Laps;
             string real = lapsDown > 0 ? string.Format("à l'arrivée : {0} tour{1} de retard", lapsDown, lapsDown > 1 ? "s" : "")
                         : lapsDown < 0 ? string.Format("à l'arrivée : {0} tour{1} d'avance", -lapsDown, lapsDown < -1 ? "s" : "")
-                        : string.Format(Inv, "à l'arrivée : {0:+0;-0} s", _us.End - _ref.End);
-            var tot = Ui.T(string.Format(Inv, "Total {0}  ≈ {1:0.0} tours  ·  {2}", Signed(total), Math.Abs(total) / Math.Max(1, _us.Pace), real), 13, Ui.Text, FontWeights.SemiBold);
+                        : string.Format(Inv, "à l'arrivée : {0:+0;−0} s", _us.End - _ref.End);
+            var tot = Ui.T(string.Format(Fmt.Fr, "Total {0}  ≈ {1:0.0} tours  ·  {2}", Signed(total), Math.Abs(total) / Math.Max(1, _us.Pace), real), 13, Ui.Text, FontWeights.SemiBold);
             tot.Margin = new Thickness(0, 6, 0, 0);
             tot.TextWrapping = TextWrapping.Wrap;
             p.Children.Add(tot);
@@ -243,8 +243,8 @@ namespace User.TeamPace
         {
             var top = Top5();
             var p = new StackPanel();
-            p.Children.Add(Ui.T("Ce qui a marché, ce qui est à revoir", 15, Ui.Text, FontWeights.SemiBold));
-            var sub = Ui.T(top.Count > 0 ? "comparé aux " + top.Count + " premiers de la catégorie" : "pas assez de voitures pour comparer", 12.5, Ui.Muted);
+            p.Children.Add(Ui.T("Ce qui a marché, ce qui est à revoir", 14, Ui.Text, FontWeights.SemiBold));
+            var sub = Ui.T(top.Count > 0 ? "comparé aux " + top.Count + " premiers de la catégorie" : "pas assez de voitures pour comparer", 12, Ui.Muted);
             sub.Margin = new Thickness(0, 2, 0, 8);
             p.Children.Add(sub);
             if (top.Count == 0) return Ui.Card(p, new Thickness(14, 12, 14, 12));
@@ -288,7 +288,7 @@ namespace User.TeamPace
             if (dp > 0.2)
                 bad.Add(string.Format(Inv, "Rythme : {0:+0.00} s au tour par rapport aux premiers, soit ≈ {1:0} s sur la course{2}.", dp, dp * _us.Laps, rankText));
             else
-                good.Add(string.Format(Inv, "Rythme au niveau des premiers ({0:+0.00;-0.00} s au tour){1}.", dp, rankText));
+                good.Add(string.Format(Inv, "Rythme au niveau des premiers ({0:+0.00;−0.00} s au tour){1}.", dp, rankText));
 
             // Time lost on track
             double topOther = top.Average(r => r.OtherLoss);
@@ -339,7 +339,7 @@ namespace User.TeamPace
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w), MinWidth = w < 0 ? 200 : 0 });
 
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var headBg = new Border { Background = Ui.HeaderBg, CornerRadius = new CornerRadius(5, 5, 0, 0) };
+            var headBg = new Border { Background = Ui.HeaderBg, CornerRadius = new CornerRadius(8, 8, 0, 0) };
             Grid.SetColumnSpan(headBg, widths.Length);
             g.Children.Add(headBg);
             for (int c = 0; c < Heads.Length; c++)
@@ -348,7 +348,7 @@ namespace User.TeamPace
                 if (c == Heads.Length - 1) cell = new TimeAxis(_t0, _t1) { Height = 30 };
                 else
                 {
-                    var t = Ui.T(Heads[c], 12, Ui.Muted, FontWeights.SemiBold);
+                    var t = Ui.T(Heads[c], 12, Ui.Muted);
                     t.Margin = new Thickness(6, 7, 6, 7);
                     if (c >= 3) t.HorizontalAlignment = HorizontalAlignment.Right;
                     cell = t;
@@ -366,7 +366,7 @@ namespace User.TeamPace
                 bool us = r == _us, isRef = r == _ref;
                 var bg = new Border
                 {
-                    Background = us ? UsRow : isRef ? RefRow : (row % 2 == 0 ? Ui.Panel : Brushes.Transparent),
+                    Background = us ? UsRow : isRef ? RefRow : Brushes.Transparent, BorderBrush = Ui.Line, BorderThickness = new Thickness(0, 0, 0, 1),
                     Cursor = us ? null : Cursors.Hand,
                     ToolTip = us ? "Notre voiture" : "Clic : prendre cette voiture comme référence",
                 };
@@ -390,7 +390,7 @@ namespace User.TeamPace
                     (us ? "★ " : isRef ? "◆ " : "") + r.Label + (string.IsNullOrEmpty(r.Car.Number) ? "" : "  #" + r.Car.Number),
                     r.Laps.ToString(),
                     r.Pace > 0 ? Fmt.LapSec(r.Pace) : "—",
-                    us || double.IsNaN(dPace) ? "" : string.Format(Inv, "{0:+0.00;-0.00}", dPace),
+                    us || double.IsNaN(dPace) ? "" : string.Format(Inv, "{0:+0.00;−0.00;0.00}", dPace),
                     r.Stops.Count.ToString(),
                     string.Format(Inv, "{0:0} s", r.PitLoss),
                     r.Stops.Count > 0 ? string.Format(Inv, "{0:0}", r.AverageStint) : "—",
@@ -399,7 +399,7 @@ namespace User.TeamPace
                 for (int c = 0; c < cells.Length; c++)
                 {
                     Brush fg = Ui.Text;
-                    if (c == 4 && !double.IsNaN(dPace) && !us) fg = dPace < 0 ? Ui.Red : Ui.Green;   // faster than us: red
+                    if (c == 4 && !double.IsNaN(dPace) && !us) fg = Math.Abs(dPace) < 0.005 ? Ui.Text : dPace < 0 ? Ui.Red : Ui.Green;   // faster than us: red
                     var t = Ui.T(cells[c], 13, us && c == 1 ? Ui.Amber : fg, weight);
                     t.Margin = new Thickness(6, 5, 6, 5);
                     t.IsHitTestVisible = c <= 1;
@@ -418,7 +418,7 @@ namespace User.TeamPace
                 row++;
             }
 
-            var host = new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(7), Child = g, Margin = new Thickness(0, 0, 0, 16) };
+            var host = new Border { Background = Ui.Panel, CornerRadius = new CornerRadius(8), Child = g, Margin = new Thickness(0, 0, 0, 16) };
             return host;
         }
 
@@ -464,8 +464,8 @@ namespace User.TeamPace
                 for (double t = 0; t <= span + 1; t += step)
                 {
                     double x = t / span * ActualWidth;
-                    string label = step >= 1800 ? (t / 3600).ToString("0.#", Inv) + " h" : (t / 60).ToString("0") + " min";
-                    var ft = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11.5, Ui.Muted, 1.0);
+                    string label = step >= 1800 ? (t / 3600).ToString("0.#", Fmt.Fr) + " h" : (t / 60).ToString("0") + " min";
+                    var ft = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, Ui.Muted, 1.0);
                     dc.DrawText(ft, new Point(Math.Min(ActualWidth - ft.Width, Math.Max(0, x - ft.Width / 2)), 8));
                 }
             }
@@ -474,9 +474,9 @@ namespace User.TeamPace
         /// <summary>One car over the race: its run, its stops (width = time lost) and time lost on track.</summary>
         private class StopLine : FrameworkElement
         {
-            private static readonly Pen Run = new Pen(Ui.Frozen(Color.FromArgb(70, 255, 255, 255)), 2);
-            public static readonly Brush SwapBrush = Ui.Frozen(Color.FromRgb(0xFF, 0xA7, 0x26));
-            public static readonly Brush LostBrush = Ui.Frozen(Color.FromArgb(200, 0xEF, 0x53, 0x50));
+            private static readonly Pen Run = new Pen(Ui.Axis, 2);
+            public static readonly Brush SwapBrush = Ui.Amber;
+            public static readonly Brush LostBrush = Ui.Alert;
             private readonly CarRun _r;
             private readonly double _t0, _t1;
 
@@ -502,9 +502,8 @@ namespace User.TeamPace
         {
             private static readonly Brush[] Colors =
             {
-                Ui.Frozen(Color.FromRgb(0x9E, 0xA3, 0xAD)), Ui.Frozen(Color.FromRgb(0x81, 0xC7, 0x84)),
-                Ui.Frozen(Color.FromRgb(0xBA, 0x9C, 0xF0)), Ui.Frozen(Color.FromRgb(0x4D, 0xD0, 0xE1)),
-                Ui.Frozen(Color.FromRgb(0xF4, 0x8F, 0xB1)), Ui.Frozen(Color.FromRgb(0x5A, 0xA9, 0xF0)),
+                Ui.Frozen(Ui.Series[11]), Ui.Frozen(Ui.Series[1]), Ui.Frozen(Ui.Series[9]),
+                Ui.Frozen(Ui.Series[6]), Ui.Frozen(Ui.Series[7]), Ui.Frozen(Ui.Series[0]),
             };
             private readonly List<CarRun> _cars;
             private readonly CarRun _leader, _us;
@@ -628,7 +627,7 @@ namespace User.TeamPace
                     prev = y;
                     bool focused = l.Item4 == focus;
                     var ft = new FormattedText((focused && l.Item4 == _pinned ? "● " : "") + l.Item2, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                                               new Typeface(tf.FontFamily, FontStyles.Normal, focused ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal), 11.5, l.Item3, 1.0);
+                                               new Typeface(tf.FontFamily, FontStyles.Normal, focused ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal), 11, l.Item3, 1.0);
                     var at = new Point(left + w + 8, y - ft.Height / 2);
                     dc.DrawText(ft, at);
                     _labelHits.Add(new KeyValuePair<Rect, string>(new Rect(at.X - 2, at.Y, ft.Width + 4, ft.Height), l.Item4));

@@ -50,8 +50,8 @@ namespace User.TeamPace
             root.Children.Add(_head);
             _body = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(240, 0x1B, 0x1D, 0x22)), CornerRadius = new CornerRadius(10),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)), BorderThickness = new Thickness(1),
+                Background = Ui.Frozen(Color.FromArgb(240, Ui.Well.Color.R, Ui.Well.Color.G, Ui.Well.Color.B)), CornerRadius = new CornerRadius(8),
+                BorderBrush = Ui.Line, BorderThickness = new Thickness(1),
                 Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(14, 10, 8, 10), Child = _scroll,
             };
             root.Children.Add(_body);

@@ -10,28 +10,86 @@ namespace User.TeamPace
     /// <summary>Small shared helpers for the views built in code (one look everywhere).</summary>
     internal static class Ui
     {
-        public static readonly Brush Text      = Frozen(Color.FromRgb(0xE8, 0xE9, 0xEC));
-        public static readonly Brush Muted     = Frozen(Color.FromArgb(166, 255, 255, 255));
-        public static readonly Brush Faint     = Frozen(Color.FromArgb(110, 255, 255, 255));
-        public static readonly Brush Panel     = Frozen(Color.FromArgb(14, 255, 255, 255));
-        public static readonly Brush HeaderBg  = Frozen(Color.FromArgb(22, 255, 255, 255));
-        public static readonly Brush Line      = Frozen(Color.FromArgb(18, 255, 255, 255));
-        public static readonly Brush Green     = Frozen(Color.FromRgb(0x66, 0xBB, 0x6A));
-        public static readonly Brush Red       = Frozen(Color.FromRgb(0xEF, 0x9A, 0x9A));
-        public static readonly Brush Amber     = Frozen(Color.FromRgb(0xFF, 0xC8, 0x57));
-        public static readonly Brush Link      = Frozen(Color.FromRgb(0x7F, 0xB6, 0xF0));
-        public static readonly Brush Selected  = Frozen(Color.FromArgb(34, 255, 200, 87));
-        public static readonly Brush Hover     = Frozen(Color.FromArgb(12, 255, 255, 255));
+        // Every colour of the window is one of these (docs/GUIDE-DESIGN.md). Nothing else is written in the views.
 
-        public static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+        // Text, from the most to the least important
+        public static readonly SolidColorBrush Text      = Rgb(0xE8, 0xE9, 0xEC);
+        public static readonly SolidColorBrush Muted     = White(166);
+        public static readonly SolidColorBrush Faint     = White(128);
+        public static readonly SolidColorBrush Ink       = Rgb(0x22, 0x23, 0x28);   // on a light or yellow fill
 
-        public static Brush Tint(SolidColorBrush b, byte alpha)
+        // Surfaces and lines: white over SimHub's own background, so they follow its theme
+        public static readonly SolidColorBrush Panel     = White(14);
+        public static readonly SolidColorBrush HeaderBg  = White(22);
+        public static readonly SolidColorBrush Hover     = White(20);
+        public static readonly SolidColorBrush Track     = White(40);    // the empty part of a gauge or a slider
+        public static readonly SolidColorBrush Line      = White(18);    // between two rows
+        public static readonly SolidColorBrush GridLine  = White(26);    // in a chart
+        public static readonly SolidColorBrush Axis      = White(80);    // zero, bounds
+        public static readonly SolidColorBrush Edge      = White(68);    // around a control
+        public static readonly SolidColorBrush Field     = Frozen(Color.FromArgb(60, 0, 0, 0));
+        public static readonly SolidColorBrush Popup     = Rgb(0x2C, 0x2D, 0x33);
+        public static readonly SolidColorBrush PopupEdge = Rgb(0x4A, 0x4C, 0x55);
+        public static readonly SolidColorBrush Well      = Rgb(0x1B, 0x1C, 0x21);   // darker than the page
+
+        public static readonly SolidColorBrush Scene     = Rgb(0x3A, 0x46, 0x54);   // behind the preview of an overlay, in place of the game
+
+        // What can be used
+        public static readonly SolidColorBrush Accent     = Rgb(0x21, 0x96, 0xF3);
+        public static readonly SolidColorBrush AccentSoft = Tint(Accent, 38);
+        public static readonly SolidColorBrush Link       = Rgb(0x7F, 0xB6, 0xF0);
+
+        // What it means
+        public static readonly SolidColorBrush Green     = Rgb(0x66, 0xBB, 0x6A);   // the best, a gain, all right
+        public static readonly SolidColorBrush Red       = Rgb(0xEF, 0x9A, 0x9A);   // a gap, a loss: text
+        public static readonly SolidColorBrush Alert     = Rgb(0xEF, 0x53, 0x50);   // the same, as a shape
+        public static readonly SolidColorBrush Amber     = Rgb(0xFF, 0xC8, 0x57);   // us, the chosen one, changed by hand, to watch
+        public static readonly SolidColorBrush Purple    = Rgb(0xCE, 0x93, 0xD8);   // best sector
+        public static readonly SolidColorBrush Info      = Rgb(0x5A, 0xA9, 0xF0);   // neutral data
+        public static readonly SolidColorBrush Selected  = Tint(Amber, 34);
+        public static readonly SolidColorBrush Shared    = Tint(Amber, 14);         // a session run together
+        public static readonly SolidColorBrush AlertSoft = Tint(Alert, 26);
+        public static readonly SolidColorBrush GreenSoft = Tint(Green, 36);
+
+        /// <summary>Series without a meaning of their own (circuits, cars), in this order.</summary>
+        public static readonly Color[] Series =
+        {
+            Color.FromRgb(0x5A, 0xA9, 0xF0), Color.FromRgb(0x66, 0xBB, 0x6A), Color.FromRgb(0xF2, 0xA0, 0x4C), Color.FromRgb(0xBA, 0x68, 0xC8),
+            Color.FromRgb(0xF2, 0xD0, 0x4C), Color.FromRgb(0xEF, 0x6C, 0x5A), Color.FromRgb(0x4D, 0xD0, 0xC4), Color.FromRgb(0xF4, 0x8F, 0xB1),
+            Color.FromRgb(0xB4, 0xD0, 0x5A), Color.FromRgb(0x9F, 0x8F, 0xEF), Color.FromRgb(0xA1, 0x88, 0x7F), Color.FromRgb(0x9E, 0xA3, 0xAD),
+        };
+
+        /// <summary>From good (0) to bad (1): wear, losses. Green, then amber, then coral.</summary>
+        public static Color Scale(double bad)
+        {
+            Color good = Color.FromRgb(0x4C, 0xAF, 0x7D), mid = Color.FromRgb(0xF2, 0xB1, 0x3C), worst = Color.FromRgb(0xEF, 0x6C, 0x5A);
+            bad = Math.Max(0, Math.Min(1, bad));
+            return bad < 0.5 ? Mix(good, mid, bad * 2) : Mix(mid, worst, bad * 2 - 1);
+        }
+
+        private static Color Mix(Color a, Color b, double t)
+        {
+            return Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+        }
+
+        private static SolidColorBrush Rgb(byte r, byte g, byte b) { return Frozen(Color.FromRgb(r, g, b)); }
+        private static SolidColorBrush White(byte alpha) { return Frozen(Color.FromArgb(alpha, 255, 255, 255)); }
+        public static Pen Pen(Color c, double width)
+        {
+            var p = new Pen(Frozen(c), width) { LineJoin = PenLineJoin.Round };
+            p.Freeze();
+            return p;
+        }
+
+        public static SolidColorBrush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+        public static SolidColorBrush Tint(SolidColorBrush b, byte alpha)
         {
             return Frozen(Color.FromArgb(alpha, b.Color.R, b.Color.G, b.Color.B));
         }
 
         /// <summary>Lighter version of a driver colour, readable as text on the dark background.</summary>
-        public static Brush Light(SolidColorBrush b)
+        public static SolidColorBrush Light(SolidColorBrush b)
         {
             var c = b.Color;
             return Frozen(Color.FromRgb((byte)(c.R + (255 - c.R) * 0.25), (byte)(c.G + (255 - c.G) * 0.25), (byte)(c.B + (255 - c.B) * 0.25)));
@@ -60,7 +118,7 @@ namespace User.TeamPace
 
         public static Border Card(UIElement child, Thickness? padding = null)
         {
-            return new Border { Background = Panel, CornerRadius = new CornerRadius(7), Padding = padding ?? new Thickness(12, 9, 12, 9), Child = child };
+            return new Border { Background = Panel, CornerRadius = new CornerRadius(8), Padding = padding ?? new Thickness(12, 9, 12, 9), Child = child };
         }
 
         public static Button Button(string text, string tooltip = null)
@@ -79,8 +137,8 @@ namespace User.TeamPace
 
         public static void SetOn(Button b, bool on)
         {
-            b.BorderBrush = on ? Frozen(Color.FromRgb(0x21, 0x96, 0xF3)) : Frozen(Color.FromArgb(68, 255, 255, 255));
-            b.Background  = on ? Frozen(Color.FromArgb(38, 0x21, 0x96, 0xF3)) : Brushes.Transparent;
+            b.BorderBrush = on ? Accent : Edge;
+            b.Background  = on ? AccentSoft : Brushes.Transparent;
         }
 
         // ─── A menu on the left, one panel on the right ───────────────────────
@@ -127,7 +185,7 @@ namespace User.TeamPace
             foreach (var tag in tags)
             {
                 var key = tag[0];
-                var b = Badge(tag[1], tag[2], 11.5);
+                var b = Badge(tag[1], tag[2], 12);
                 b.Tag = key;
                 b.Padding = new Thickness(9, 3, 9, 3);
                 b.Margin = new Thickness(0, 0, 5, 5);
@@ -153,16 +211,25 @@ namespace User.TeamPace
             menu.Children.Add(line);
         }
 
-        /// <summary>The title of a panel, one line about it, and what goes at its right end.</summary>
-        public static UIElement PanelTitle(string title, string subtitle, UIElement end)
+        /// <summary>The title of a panel, a fact about it (never an explanation: that is the help's), and what goes at its right end.</summary>
+        public static UIElement PanelTitle(string title, string subtitle, UIElement end, string help = null)
         {
             var line = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             if (end != null) { DockPanel.SetDock(end, Dock.Right); line.Children.Add(end); }
             var text = new StackPanel();
-            text.Children.Add(T(title, 18, Text, FontWeights.SemiBold));
+            var name = new StackPanel { Orientation = Orientation.Horizontal };
+            name.Children.Add(T(title, 18, Text, FontWeights.SemiBold));
+            if (help != null) name.Children.Add(HelpMark(help));
+            text.Children.Add(name);
             if (!string.IsNullOrEmpty(subtitle)) text.Children.Add(new TextBlock { Text = subtitle, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             line.Children.Add(text);
             return line;
+        }
+
+        /// <summary>What a page says when it has nothing to show: what is missing, then what to do.</summary>
+        public static TextBlock Empty(string text)
+        {
+            return new TextBlock { Text = text, FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(12, 20, 12, 20) };
         }
 
         /// <summary>A titled card added to a panel; returns where its rows go.</summary>
@@ -202,12 +269,20 @@ namespace User.TeamPace
             {
                 Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = Faint, BorderThickness = new Thickness(1), Background = Brushes.Transparent,
                 Margin = new Thickness(7, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Help,
-                Child = new TextBlock { Text = "?", FontSize = 10.5, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-                ToolTip = new ToolTip { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = 12.5 } },
+                Child = new TextBlock { Text = "?", FontSize = 11, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                ToolTip = new ToolTip { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = 12 } },
             };
             ToolTipService.SetInitialShowDelay(mark, 100);
             ToolTipService.SetShowDuration(mark, 30000);
             return mark;
         }
+    }
+
+    /// <summary>Fill of the labels which are not a category (LmuCategoryStyle has those): always under white bold text.</summary>
+    internal static class Tags
+    {
+        public const string Race = "#CC1565B0", Quali = "#CC6A1E8E", Practice = "#CC2E7D32";
+        public const string Online = "#FF1F6FB5", Crew = "#FF5E4B8B", Offline = "#FF55585F";
+        public const string Pit = Race, Penalty = Quali, Tyres = Practice, Invalid = "#CCB71C1C", Contact = "#CC5D4037", Unknown = "#CC424242";
     }
 }

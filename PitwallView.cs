@@ -139,7 +139,7 @@ namespace User.TeamPace
             Gauge(dc, x, top + 38, room, 12, d.Fuel / d.Tank, known ? toGo * d.PerLap / d.Tank : double.NaN, known ? MarginBrush(margin) : Blue);
             if (known)
             {
-                double w = T(dc, Signed(margin, "0.0"), x, top + 83, 26, MarginBrush(margin), true);
+                double w = T(dc, Signed(margin, "0.0").Replace('.', ','), x, top + 83, 26, MarginBrush(margin), true);
                 T(dc, "tour de marge", x + w + 7, top + 83, 15, Muted);
             }
             if (!double.IsNaN(d.PerLap) && d.PerLap > 0)

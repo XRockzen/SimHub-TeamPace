@@ -27,9 +27,9 @@ namespace User.TeamPace
         {
             get
             {
-                if (Record.IsRace)   return "#CC1565B0";
-                if (Record.IsQuali)  return "#CC6A1E8E";
-                return                       "#CC2E7D32";
+                if (Record.IsRace)   return Tags.Race;
+                if (Record.IsQuali)  return Tags.Quali;
+                return                       Tags.Practice;
             }
         }
 
@@ -63,7 +63,7 @@ namespace User.TeamPace
             get
             {
                 if (!Record.IsRace) return "—";
-                if (!Record.IsFinished) return Record.TotalLaps > 0 ? "DNF" : "—";
+                if (!Record.IsFinished) return Record.TotalLaps > 0 ? "Abandon" : "—";
 
                 int overall = Record.Position;
                 int cls     = Record.ClassPosition;

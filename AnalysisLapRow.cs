@@ -40,7 +40,7 @@ namespace User.TeamPace
                 if (!Lap.IsValid)
                     return Lap.ReconstructedTicks > 0
                         ? "(" + Fmt.Lap(TimeSpan.FromTicks(Lap.ReconstructedTicks)) + ")"
-                        : "--:--.---";
+                        : "—";
                 var t = Lap.LapTime;
                 return string.Format("{0}:{1:00}.{2:000}",
                     (int)t.TotalMinutes, t.Seconds, t.Milliseconds);
@@ -67,8 +67,8 @@ namespace User.TeamPace
         {
             get
             {
-                if (HasLiveFuel)      return Lap.LiveFuelUsedL.ToString("F2", CultureInfo.InvariantCulture) + " L";
-                if (Lap.FuelUsed > 0) return (Lap.FuelUsed * 100).ToString("F1", CultureInfo.InvariantCulture) + " %";
+                if (HasLiveFuel)      return Lap.LiveFuelUsedL.ToString("F2", Fmt.Fr) + " L";
+                if (Lap.FuelUsed > 0) return (Lap.FuelUsed * 100).ToString("F1", Fmt.Fr) + " %";
                 return "—";
             }
         }
@@ -77,14 +77,14 @@ namespace User.TeamPace
         {
             get
             {
-                if (Lap.HasLive && Lap.LiveFuelLevelL > 0) return Lap.LiveFuelLevelL.ToString("F1", CultureInfo.InvariantCulture) + " L";
-                if (Lap.FuelRemaining > 0)                 return (Lap.FuelRemaining * 100).ToString("F0", CultureInfo.InvariantCulture) + " %";
+                if (Lap.HasLive && Lap.LiveFuelLevelL > 0) return Lap.LiveFuelLevelL.ToString("F1", Fmt.Fr) + " L";
+                if (Lap.FuelRemaining > 0)                 return (Lap.FuelRemaining * 100).ToString("F0", Fmt.Fr) + " %";
                 return "—";
             }
         }
 
         public bool   HasVe  { get { return Lap.VirtualEnergyUsed > 0; } }
-        public string VeUsed { get { return HasVe ? (Lap.VirtualEnergyUsed * 100).ToString("F1", CultureInfo.InvariantCulture) + " %" : "—"; } }
+        public string VeUsed { get { return HasVe ? (Lap.VirtualEnergyUsed * 100).ToString("F1", Fmt.Fr) + " %" : "—"; } }
 
         // ── Tyre wear during this lap (% of tyre, set by the builder) ─────────
 
@@ -100,7 +100,7 @@ namespace User.TeamPace
             get
             {
                 if (!HasTireData) return "—";
-                return ((WearLapFL + WearLapFR + WearLapRL + WearLapRR) / 4f).ToString("F2", CultureInfo.InvariantCulture) + " %";
+                return ((WearLapFL + WearLapFR + WearLapRL + WearLapRR) / 4f).ToString("F2", Fmt.Fr) + " %";
             }
         }
 
@@ -191,12 +191,12 @@ namespace User.TeamPace
             get
             {
                 var l = new System.Collections.Generic.List<string[]>();
-                if (!string.IsNullOrEmpty(Lap.Penalty)) l.Add(new[] { "Pénalité", "#CC8E24AA" });
-                if (IsPitLap) l.Add(new[] { "Stand", "#BB1565B0" });
-                else if (IsOutLap) l.Add(new[] { "Sortie", "#BB1565B0" });
-                if (IsTrackInvalidated) l.Add(new[] { "Invalidé", "#BBC62828" });
-                if (TireChanged && !IsPitLap) l.Add(new[] { "Pneus", "#BB2E7D32" });
-                if (Lap.Contacts > 0) l.Add(new[] { "Contact", "#CC5D4037" });
+                if (!string.IsNullOrEmpty(Lap.Penalty)) l.Add(new[] { "Pénalité", Tags.Penalty });
+                if (IsPitLap) l.Add(new[] { "Stand", Tags.Pit });
+                else if (IsOutLap) l.Add(new[] { "Sortie", Tags.Pit });
+                if (IsTrackInvalidated) l.Add(new[] { "Invalidé", Tags.Invalid });
+                if (TireChanged && !IsPitLap) l.Add(new[] { "Pneus", Tags.Tyres });
+                if (Lap.Contacts > 0) l.Add(new[] { "Contact", Tags.Contact });
                 return l;
             }
         }
@@ -210,11 +210,11 @@ namespace User.TeamPace
                 if (IsPitLap) parts.Add("Passage aux stands");
                 if (IsOutLap) parts.Add(Lap.LapNum == 1 ? "Sortie du garage" : "Sortie des stands");
                 if (TireChanged) parts.Add("Changement de pneus");
-                if (Lap.LimitsInvalid > 0) parts.Add(string.Format("Tour invalidé : {0} coupure(s) / sortie(s) de piste", Lap.LimitsInvalid));
+                if (Lap.LimitsInvalid > 0) parts.Add("Tour invalidé : " + Fmt.Count(Lap.LimitsInvalid, "coupure") + " ou sortie de piste");
                 else if (!IsValid && IsTrackInvalidated) parts.Add("Tour sans chrono (invalidé par LMU)");
-                if (Lap.LimitsWarning > 0) parts.Add(string.Format("{0} avertissement(s) limites de piste", Lap.LimitsWarning));
-                if (Lap.LimitsNoAction > 0) parts.Add(string.Format("{0} dépassement(s) des limites sans conséquence", Lap.LimitsNoAction));
-                if (Lap.Contacts > 0) parts.Add(string.Format("{0} contact(s)", Lap.Contacts));
+                if (Lap.LimitsWarning > 0) parts.Add(Fmt.Count(Lap.LimitsWarning, "avertissement") + " pour les limites de piste");
+                if (Lap.LimitsNoAction > 0) parts.Add(Fmt.Count(Lap.LimitsNoAction, "dépassement") + " des limites sans conséquence");
+                if (Lap.Contacts > 0) parts.Add(Fmt.Count(Lap.Contacts, "contact"));
                 if (!string.IsNullOrEmpty(Lap.Penalty)) parts.Add("Pénalité : " + Lap.Penalty);
                 if (!IsValid && Lap.ReconstructedTicks > 0) parts.Add("Chrono reconstitué, hors statistiques");
                 return parts.Count > 0 ? string.Join("\n", parts) : null;
