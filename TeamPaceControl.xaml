@@ -76,6 +76,8 @@
                             ToolTip="Nom de joueur, dossier des résultats LMU, dossier d'équipe">⚙ Réglages</Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="CmbGame" Width="96" Height="26" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,6"
+                              SelectionChanged="CmbGame_SelectionChanged" ToolTip="Le jeu affiché"/>
                     <Button x:Name="BtnTabCareer"   Style="{StaticResource TabBtn}" Click="BtnTabCareer_Click"
                             ToolTip="Vos records face à ceux des coéquipiers, circuit par circuit">Carrière</Button>
                     <Button x:Name="BtnTabHistory"  Style="{StaticResource TabBtn}" Click="BtnTabHistory_Click"
@@ -122,11 +124,11 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Joueur LMU" Style="{StaticResource FieldLbl}"/>
+                    <TextBlock Grid.Column="0" x:Name="LblPlayer" Text="Joueur LMU" Style="{StaticResource FieldLbl}"/>
                     <TextBox Grid.Column="1" x:Name="TxtLmuPlayer" FontSize="12" Height="26"
                              VerticalContentAlignment="Center" TextChanged="TxtLmuPlayer_TextChanged"
                              ToolTip="Votre nom exactement comme dans Le Mans Ultimate"/>
-                    <TextBlock Grid.Column="2" Text="Dossier résultats" Style="{StaticResource FieldLbl}" Margin="16,0,8,0"/>
+                    <TextBlock Grid.Column="2" x:Name="LblResults" Text="Dossier résultats" Style="{StaticResource FieldLbl}" Margin="16,0,8,0"/>
                     <TextBox Grid.Column="3" x:Name="TxtLmuPath" FontSize="12" Height="26"
                              VerticalContentAlignment="Center" TextChanged="TxtLmuPath_TextChanged"
                              ToolTip="Chemin vers …\Le Mans Ultimate\UserData\Log\Results"/>

@@ -91,6 +91,16 @@
     <Compile Include="LmuXmlParser.cs" />
     <Compile Include="LmuLiveTracker.cs" />
     <Compile Include="LmuTeamSync.cs" />
+    <Compile Include="Games.cs" />
+    <Compile Include="RallyStages.cs" />
+    <Compile Include="RallyCategoryStyle.cs" />
+    <Compile Include="RallySave.cs" />
+    <Compile Include="RallyStore.cs" />
+    <Compile Include="RallySync.cs" />
+    <Compile Include="RallyUi.cs" />
+    <Compile Include="RallyCareerView.cs" />
+    <Compile Include="RallyHistoryView.cs" />
+    <Compile Include="RallySessionView.cs" />
     <Compile Include="DriverView.cs" />
     <Compile Include="PluginUpdater.cs" />
     <Compile Include="PluginPaths.cs" />

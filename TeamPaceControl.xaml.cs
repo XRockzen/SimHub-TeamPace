@@ -33,7 +33,7 @@ namespace User.TeamPace
     /// </summary>
     public partial class TeamPaceControl : UserControl
     {
-        private enum Screen { Career, History, Strategy, Circuit, Analysis, Overlay }
+        private enum Screen { Career, History, Strategy, Circuit, Analysis, Overlay, RallySession }
 
         private class NavState
         {
@@ -47,11 +47,14 @@ namespace User.TeamPace
             public string Crumb;      // short label in the breadcrumb
             public string BadgeClass; // raw car class for the title badge
             public List<TelemetryView.Preset> Presets;   // telemetry: laps shown, kept up to date by the view
+            public string DriverKey, SessionId, ClassId;   // rally session: whose, which one, the category compared
             public double ZoomFrom = double.NaN, ZoomTo = double.NaN;
         }
 
         // Kept across control re-creations (SimHub rebuilds the settings page)
         private static readonly List<string> SelectedKeys = new List<string> { "" };
+        private static readonly List<string> RallyKeys = new List<string> { "" };   // each game has its own files, so its own drivers
+        private static List<string> Keys { get { return Games.IsRally ? RallyKeys : SelectedKeys; } }
 
         private readonly TeamPacePlugin _plugin;
         private readonly DispatcherTimer _loadTimer;
@@ -67,6 +70,7 @@ namespace User.TeamPace
         // Content currently shown
         private CareerFaceView _career;
         private bool _populatingDrivers;
+        private List<RallyDriver> _rally = new List<RallyDriver>();   // the same drivers, in Assetto Corsa Rally
 
         public TeamPaceControl(TeamPacePlugin plugin)
         {
@@ -92,6 +96,7 @@ namespace User.TeamPace
                 { GoBack(); e.Handled = true; }
             };
 
+            RefreshGames();
             RebuildDrivers();
             Navigate(new NavState { Screen = Screen.Career, Crumb = "Carrière" }, false);
 
@@ -102,6 +107,9 @@ namespace User.TeamPace
                 TelemetryService.StatusChanged += OnTelemetryStatus;
                 NotificationService.Arrived += OnNotificationsArrived;
                 NotificationService.Changed += OnNotificationsChanged;
+                RallySync.Changed += OnRallyChanged;
+                Games.Followed += OnGameFollowed;
+                if ((string)ColumnsHost.Tag != Games.Current) ShowGame();   // another game was started meanwhile
                 RefreshUpdateBanner();
                 RefreshBell();
                 ShowPendingToasts();
@@ -113,6 +121,8 @@ namespace User.TeamPace
                 TelemetryService.StatusChanged -= OnTelemetryStatus;
                 NotificationService.Arrived -= OnNotificationsArrived;
                 NotificationService.Changed -= OnNotificationsChanged;
+                RallySync.Changed -= OnRallyChanged;
+                Games.Followed -= OnGameFollowed;
             };
 
             _loadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -127,6 +137,100 @@ namespace User.TeamPace
             ReloadData();
         }
 
+        // ═══ Game ═════════════════════════════════════════════════════════════
+
+        private bool _populatingGames;
+
+        /// <summary>The list of games, hidden while there is one only, and what each game has: tabs and settings.</summary>
+        private void RefreshGames()
+        {
+            _populatingGames = true;
+            var games = Games.Available();
+            CmbGame.ItemsSource = games;
+            CmbGame.SelectedIndex = games.FindIndex(g => g.Id == Games.Current);
+            CmbGame.Visibility = games.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            _populatingGames = false;
+            ColumnsHost.Tag = Games.Current;
+
+            var lmu = Games.IsRally ? Visibility.Collapsed : Visibility.Visible;
+            BtnTabStrategy.Visibility = BtnTabOverlay.Visibility = LblResults.Visibility = TxtLmuPath.Visibility = TxtLmuStatus.Visibility = lmu;
+            LblPlayer.Text = Games.IsRally ? "Votre nom" : "Joueur LMU";
+            BtnTabCareer.ToolTip = "Vos records face à ceux des coéquipiers, " + (Games.IsRally ? "spéciale par spéciale" : "circuit par circuit");
+            BtnUpdateAll.ToolTip = Games.IsRally ? "Lit les derniers temps du jeu et synchronise l'équipe" : "Importe les nouveaux résultats LMU, extrait la télémétrie et synchronise l'équipe";
+            BtnSettings.ToolTip = Games.IsRally ? "Votre nom, dossier d'équipe" : "Nom de joueur, dossier des résultats LMU, dossier d'équipe";
+        }
+
+        private void ShowGame()
+        {
+            RefreshGames();
+            RebuildDrivers();
+            SetTopStatus("");
+            OpenTab(Screen.Career, "Carrière");
+        }
+
+        private void CmbGame_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var g = CmbGame.SelectedItem as Games.Game;
+            if (_populatingGames || g == null || g.Id == Games.Current) return;
+            Games.Choose(g.Id);
+            ShowGame();
+        }
+
+        private void OnGameFollowed() { Dispatcher.BeginInvoke(new Action(ShowGame)); }
+
+        /// <summary>A stage was finished, or a teammate's times arrived: the page open shows them at once.</summary>
+        private void OnRallyChanged()
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshGames();
+                if (Games.IsRally && _rallyShown != RallyStore.DataVersion) ReloadData();
+            }));
+        }
+
+        private int _rallyShown = -1;
+
+        private void OpenRally(RallyDriver driver, RallySession session, string classId)
+        {
+            Navigate(new NavState { Screen = Screen.RallySession, DriverKey = driver.View.Key, SessionId = session.Id, ClassId = classId, Crumb = "Session du " + session.Date().ToString("dd/MM") }, true);
+        }
+
+        private void RenderRally()
+        {
+            _rallyShown = RallyStore.DataVersion;
+            if (_state.Screen == Screen.RallySession)
+            {
+                var d = _rally.Find(x => x.View.Key == _state.DriverKey);
+                var s = d != null ? d.Sessions.Find(x => x.Id == _state.SessionId) : null;
+                if (s != null)
+                {
+                    var stage = RallyRules.Stage(s);
+                    int started = s.Runs[s.Runs.Count - 1].Index + 1;
+                    SetHeader(stage.Title, s.FromRecord ? s.Date().ToString("dd/MM/yy") : string.Format("{0:dd/MM/yy · HH:mm}  ·  {1} terminé{2}{3}", s.Date(), Fmt.Count(s.Runs.Count, "passage"),
+                        s.Runs.Count > 1 ? "s" : "", started > s.Runs.Count ? " sur " + started : ""), null);
+                    SetBadge(RallyCategoryStyle.GetShortName(_state.ClassId), RallyCategoryStyle.GetBg(_state.ClassId));
+                    Fill(new RallySessionView(_rally, d, s, _state.ClassId));
+                    return;
+                }
+                // Their driver was removed from the page
+                _back.Clear();
+                _state = new NavState { Screen = Screen.History, Crumb = "Historique" };
+                BtnBack.Visibility = Visibility.Collapsed;
+            }
+            if (_state.Screen == Screen.History)
+            {
+                SetHeader("Historique", null, null);
+                var view = new RallyHistoryView(_rally);
+                view.SessionOpened += OpenRally;
+                Fill(view);
+                return;
+            }
+            SetHeader("Carrière", null, null);
+            var career = new RallyCareerView(_rally);
+            career.SessionOpened += OpenRally;
+            Fill(career);
+        }
+
         private void ReloadData()
         {
             RebuildDrivers();
@@ -137,28 +241,29 @@ namespace User.TeamPace
 
         private void RebuildDrivers()
         {
-            var available = LmuTeamSync.GetDrivers();
+            var available = Games.IsRally ? RallySync.GetDrivers() : LmuTeamSync.GetDrivers();
             var byKey = new Dictionary<string, TeamDriver>();
             foreach (var d in available) byKey[d.DbPath ?? ""] = d;
 
-            SelectedKeys.RemoveAll(k => !byKey.ContainsKey(k));
-            if (SelectedKeys.Count == 0) SelectedKeys.Add("");
+            Keys.RemoveAll(k => !byKey.ContainsKey(k));
+            if (Keys.Count == 0) Keys.Add("");
 
             _drivers = new List<DriverView>();
-            for (int i = 0; i < SelectedKeys.Count; i++)
-                _drivers.Add(new DriverView(byKey[SelectedKeys[i]], DriverView.Palette[i % DriverView.Palette.Length]));
+            for (int i = 0; i < Keys.Count; i++)
+                _drivers.Add(new DriverView(byKey[Keys[i]], DriverView.Palette[i % DriverView.Palette.Length]));
+            _rally = Games.IsRally ? _drivers.ConvertAll(d => new RallyDriver(d)) : new List<RallyDriver>();
 
             DriverChips.Children.Clear();
             foreach (var d in _drivers) DriverChips.Children.Add(BuildChip(d));
 
             _populatingDrivers = true;
             var choices = new List<object>();
-            choices.Add(SelectedKeys.Count >= DriverView.MaxDrivers ? "4 pilotes maximum" : "+ Ajouter un pilote…");
+            choices.Add(Keys.Count >= DriverView.MaxDrivers ? "4 pilotes maximum" : "+ Ajouter un pilote…");
             foreach (var d in available)
-                if (!SelectedKeys.Contains(d.DbPath ?? "")) choices.Add(d);
+                if (!Keys.Contains(d.DbPath ?? "")) choices.Add(d);
             CmbAddDriver.ItemsSource = choices;
             CmbAddDriver.SelectedIndex = 0;
-            CmbAddDriver.IsEnabled = choices.Count > 1 && SelectedKeys.Count < DriverView.MaxDrivers;
+            CmbAddDriver.IsEnabled = choices.Count > 1 && Keys.Count < DriverView.MaxDrivers;
             // Everyone is already there: nothing to choose (alone, it stays to show that it exists)
             CmbAddDriver.Visibility = CmbAddDriver.IsEnabled || available.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
             _populatingDrivers = false;
@@ -177,7 +282,7 @@ namespace User.TeamPace
                                             VerticalAlignment = VerticalAlignment.Center, ToolTip = "Retirer ce pilote" };
                 close.MouseLeftButtonDown += (s, e) =>
                 {
-                    SelectedKeys.Remove(d.Key);
+                    Keys.Remove(d.Key);
                     RebuildDrivers();
                     RefreshForDriverChange();
                     e.Handled = true;
@@ -197,8 +302,8 @@ namespace User.TeamPace
         {
             if (_populatingDrivers) return;
             var d = CmbAddDriver.SelectedItem as TeamDriver;
-            if (d == null || SelectedKeys.Count >= DriverView.MaxDrivers) return;
-            SelectedKeys.Add(d.DbPath ?? "");
+            if (d == null || Keys.Count >= DriverView.MaxDrivers) return;
+            Keys.Add(d.DbPath ?? "");
             RebuildDrivers();
             RefreshForDriverChange();
         }
@@ -286,14 +391,8 @@ namespace User.TeamPace
         {
             TxtPageTitle.Text    = title;
             TxtPageSubtitle.Text = subtitle ?? "";
-            if (string.IsNullOrEmpty(carClass))
-                PageBadge.Visibility = Visibility.Collapsed;
-            else
-            {
-                PageBadge.Visibility = Visibility.Visible;
-                PageBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(LmuCategoryStyle.GetBg(carClass)));
-                TxtPageBadge.Text    = LmuCategoryStyle.GetShortName(carClass);
-            }
+            if (string.IsNullOrEmpty(carClass)) PageBadge.Visibility = Visibility.Collapsed;
+            else SetBadge(LmuCategoryStyle.GetShortName(carClass), LmuCategoryStyle.GetBg(carClass));
 
             BreadcrumbPanel.Children.Clear();
             var path = new List<NavState>(_back);
@@ -309,6 +408,13 @@ namespace User.TeamPace
             }
             BreadcrumbPanel.Children.Add(new TextBlock { Text = _state.Crumb ?? title, FontSize = 13,
                                                          Foreground = Ui.Muted });
+        }
+
+        private void SetBadge(string text, string background)
+        {
+            PageBadge.Visibility = Visibility.Visible;
+            PageBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(background));
+            TxtPageBadge.Text    = text;
         }
 
         private void SetTopStatus(string text)
@@ -368,11 +474,13 @@ namespace User.TeamPace
             // The tab the current path started from stays highlighted
             var rootScreen = _back.Count > 0 ? new List<NavState>(_back)[_back.Count - 1].Screen : _state.Screen;
             SetTabActive(BtnTabCareer,   rootScreen == Screen.Career || rootScreen == Screen.Circuit);
-            SetTabActive(BtnTabHistory,  rootScreen == Screen.History || rootScreen == Screen.Analysis);
+            SetTabActive(BtnTabHistory,  rootScreen == Screen.History || rootScreen == Screen.Analysis || rootScreen == Screen.RallySession);
             SetTabActive(BtnTabStrategy, rootScreen == Screen.Strategy);
             SetTabActive(BtnTabOverlay,  rootScreen == Screen.Overlay);
 
             TxtStatus.Text = "";
+
+            if (Games.IsRally) { RenderRally(); UpdateHelp(); return; }
 
             switch (_state.Screen)
             {
@@ -516,6 +624,19 @@ namespace User.TeamPace
 
         private string HelpText()
         {
+            if (Games.IsRally)
+                switch (_state.Screen)
+                {
+                    case Screen.History:
+                        return "Une ligne par session : une spéciale chargée, avec son meilleur temps et le nombre de passages terminés. Double-clic : son résumé, secteur par secteur.\n" +
+                               "Le jeu garde ses 10 dernières sessions : TeamPace les enregistre à chaque arrivée, et au démarrage de SimHub.";
+                    case Screen.RallySession:
+                        return "Le meilleur passage de la session. Les pilotes qui n'y étaient pas sont là avec leur record sur la même spéciale et dans la même catégorie : le plus rapide en vert (★), l'écart des autres en rouge.\n" +
+                               "Passages : tous ceux qui ont été terminés, le meilleur temps de chaque secteur en violet.";
+                    default:
+                        return "Records : une ligne par spéciale et catégorie, pénalités comprises ; le plus rapide en vert (★), l'écart des autres en rouge. Double-clic : la session du record.\n" +
+                               "Une spéciale maison se compare entre pilotes quand son nom finit par une version officielle (V1, V2…) ; chaque version a ses records. En essai, chacun ne voit que ses temps.";
+                }
             switch (_state.Screen)
             {
                 case Screen.Career:
@@ -701,6 +822,17 @@ namespace User.TeamPace
         /// <summary>A notification opens what it is about: the session, or the circuit.</summary>
         private void OpenNotification(TeamNotification n)
         {
+            var game = n.Game == Games.Rally ? Games.Rally : Games.Lmu;
+            if (game != Games.Current) { Games.Choose(game); ShowGame(); }
+            if (Games.IsRally)
+            {
+                var who = n.DriverKey ?? "";
+                if (!Keys.Contains(who) && Keys.Count < DriverView.MaxDrivers) { Keys.Add(who); RebuildDrivers(); }
+                var driver = _rally.Find(x => x.View.Key == who);
+                var session = driver != null ? driver.Sessions.Find(x => x.Id == n.SessionFileId) : null;
+                if (session != null) OpenRally(driver, session, n.ClassLabel);
+                return;
+            }
             if (!string.IsNullOrEmpty(n.SessionFileId))
             {
                 var key = n.DriverKey ?? "";
@@ -860,11 +992,28 @@ namespace User.TeamPace
             if (string.IsNullOrWhiteSpace(LmuSessionStore.PlayerName))
             {
                 SetSettingsOpen(true);
-                SetTopStatus("Renseignez d'abord votre nom de joueur LMU");
+                SetTopStatus(Games.IsRally ? "Renseignez d'abord votre nom" : "Renseignez d'abord votre nom de joueur LMU");
                 return;
             }
 
             BtnUpdateAll.IsEnabled = false;
+            if (Games.IsRally)
+            {
+                SetTopStatus("Lecture des temps…");
+                Task.Run(() =>
+                {
+                    var error = RallySync.Refresh();
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        BtnUpdateAll.IsEnabled = true;
+                        TxtTeamFolder.Text = LmuSessionStore.TeamFolder;
+                        SetTopStatus(error != null ? "⚠ " + error : LmuTeamSync.Problem != null ? "⚠ " + LmuTeamSync.Problem
+                            : "À jour : " + Fmt.Count(RallyStore.Sessions(null).Count, "session") + (LmuTeamSync.IsConfigured ? "  ·  équipe synchronisée" : ""));
+                        ReloadData();
+                    }));
+                });
+                return;
+            }
             Action<string> report = text => Dispatcher.BeginInvoke(new Action(() => SetTopStatus(text)));
             Task.Run(() =>
             {
@@ -942,6 +1091,8 @@ namespace User.TeamPace
                 LmuSessionStore.SaveTeamFolder(dlg.SelectedPath);
                 TxtTeamFolder.Text = dlg.SelectedPath;
             }
+            // The other game shares through the same folder
+            if (Games.IsRally) LmuTeamSync.ExportAsync(); else Task.Run(() => RallySync.Refresh());
             UpdateAll();
         }
     }

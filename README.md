@@ -1,6 +1,6 @@
 # TeamPace
 
-**Comparez votre rythme à celui de vos coéquipiers sur Le Mans Ultimate.**
+**Comparez votre rythme à celui de vos coéquipiers sur Le Mans Ultimate et Assetto Corsa Rally.**
 
 TeamPace est un plugin [SimHub](https://www.simhubdash.com/) fait pour un petit groupe de pilotes
 qui se connaissent : votre équipe, vos amis. Chacun garde ses propres données, les partage via un
@@ -17,8 +17,9 @@ les courses d'endurance : un planificateur calcule les relais à partir de vos p
 - [Se comparer](#4-se-comparer)
 - [Stratégie d'endurance](#5-stratégie-dendurance)
 - [Overlay en course](#6-overlay-en-course)
-- [Notifications](#7-notifications)
-- [Mises à jour](#8-mises-à-jour)
+- [Assetto Corsa Rally](#7-assetto-corsa-rally)
+- [Notifications](#8-notifications)
+- [Mises à jour](#9-mises-à-jour)
 - [Dépannage](#dépannage)
 - [Historique des versions](CHANGELOG.md)
 
@@ -36,6 +37,7 @@ les courses d'endurance : un planificateur calcule les relais à partir de vos p
 | **Plan de travail** | les trois virages où gagner du temps, avec la phase et la mesure en cause |
 | **Stratégie** | planificateur d'endurance : relais, arrêts, énergie, pneus, à partir de vos mesures, modifiable à la souris |
 | **Overlay en course** | un bandeau discret au-dessus du jeu, quatre pages au volant : télémétrie et fantôme du tour idéal, coaching virage par virage (avec la voix), stratégie en direct, plan de travail |
+| **Assetto Corsa Rally** | records par spéciale et catégorie, bilan, historique et résumé de session, à part de Le Mans Ultimate |
 | **Notifications** | records battus, victoires, sessions communes de l'équipe, en pop-up et sous la cloche |
 | **Capture en direct** | pendant que vous roulez (SimHub ouvert) : litres par tour, usure par tour, temps dans la voie des stands et à l'arrêt |
 | **Automatique** | chaque session terminée dans LMU est importée seule, serveurs privés compris |
@@ -55,7 +57,7 @@ que **vous** partagez avec les personnes de **votre** choix.
    **TeamPace** apparaît dans le menu de gauche.
 
 C'est la seule installation manuelle : les versions suivantes s'installent depuis le plugin
-([Mises à jour](#5-mises-à-jour)).
+([Mises à jour](#9-mises-à-jour)).
 
 ## 2. Premiers réglages
 
@@ -542,7 +544,32 @@ ou montre éteinte, TeamPace fonctionne exactement comme avant.
 Le cardio est **partagé avec l'équipe** comme le reste de vos données ; l'interrupteur
 *Partager avec l'équipe* (onglet Overlay, menu Cœur) permet de le garder sur votre PC.
 
-## 7. Notifications
+## 7. Assetto Corsa Rally
+
+![Records par spéciale](docs/images/28-rallye-records.png)
+
+Le jeu se choisit **en haut à gauche** ; TeamPace passe aussi tout seul sur celui que vous lancez. Les
+données des deux jeux ne se mélangent jamais. Le choix n'apparaît que si Assetto Corsa Rally est sur
+votre PC ou chez un coéquipier.
+
+- **Records** : une ligne par spéciale et catégorie, avec le temps (pénalités comprises), la voiture et le
+  nombre de passages de chacun. Le plus rapide en vert (★), l'écart des autres en rouge.
+- **Bilan et activité** : les chiffres clés et les heures par semaine.
+- **Historique** : une ligne par session, avec les filtres spéciale, catégorie et surface.
+- Un double-clic ouvre la **session** : son meilleur passage secteur par secteur, face au record des autres
+  dans la même catégorie, puis tous les passages terminés.
+
+![Une session de rallye](docs/images/29-rallye-session.png)
+
+**Spéciales maison** : elles sont en tête des records. Pour se comparer entre pilotes, leur nom dans le jeu
+doit finir par une version officielle : *Col du Loup V1*, puis *V2*, *V3*… Chaque version a ses propres
+records. Sans version, ou en *V0.2*, la spéciale est un **essai** : chacun voit ses temps, sans écart.
+
+TeamPace lit la sauvegarde du jeu à chaque arrivée et ne la modifie jamais. Elle ne garde que les 10
+dernières sessions, et ne donne pas le nom des spéciales maison : **laissez SimHub ouvert pendant que vous
+roulez**. Les abandons et le mode de jeu n'y sont pas.
+
+## 8. Notifications
 
 ![Nouveautés de l'équipe](docs/images/14-notifications.png)
 
@@ -558,7 +585,7 @@ ouvert. Un clic ouvre ce dont il s'agit (la session, le circuit) ; **✕** suppr
 **Tout marquer comme lu** vide le compteur. Pendant que SimHub tourne, l'équipe est consultée toutes
 les 5 minutes.
 
-## 8. Mises à jour
+## 9. Mises à jour
 
 
 ![Bandeau de mise à jour](docs/images/08-mise-a-jour.png)
@@ -583,6 +610,8 @@ administrateur. Le lien **Vérifier les mises à jour**, en bas à droite du plu
 | Pas de télémétrie pour un pilote | Il doit avoir TeamPace 2.6 ou plus et cliquer une fois sur **⟳ Tout mettre à jour**. La télémétrie de LMU doit être active (dossier `UserData\Telemetry` non vide). |
 | Rien n'arrive chez les coéquipiers (base, télémétrie, plans) | Google Drive a peut-être changé de lettre de lecteur (par exemple J: → I:) : TeamPace retrouve le dossier tout seul s'il existe sur une autre lettre. S'il reste introuvable, un ⚠ s'affiche en haut et dans les réglages : lancez Google Drive, ou choisissez de nouveau le dossier avec **Choisir…**. |
 | Une session en équipe n'apparaît que chez un pilote, ou avec les tours de l'autre | Mettez TeamPace à jour (4.0.1 ou plus) : chaque session en équipage est partagée dans le dossier d'équipe (`races`) et chacun y retrouve ses tours. Cliquez sur **⟳ Tout mettre à jour** chez les deux. |
+| Un coéquipier manque en rallye | Il doit avoir TeamPace 5.0 ou plus et le même dossier d'équipe. |
+| Une spéciale maison n'a pas d'écart | Son nom dans le jeu doit finir par *V1*, *V2*… chez les deux pilotes, et SimHub doit tourner pendant le passage pour lire ce nom. |
 | Colonnes carburant / pneus vides | Ces valeurs sont capturées en direct : roulez avec SimHub ouvert. En ligne, LMU ne les écrit pas dans ses fichiers de résultats. |
 
 ## Pour le développeur

@@ -1073,6 +1073,7 @@ namespace User.VotrePlugin
     {
         public const string Race = "#CC1565B0", Quali = "#CC6A1E8E", Practice = "#CC2E7D32";
         public const string Online = "#FF1F6FB5", Crew = "#FF5E4B8B", Offline = "#FF55585F";
+        public const string Tarmac = "#FF55585F", Gravel = "#CC8D5524", Snow = "#FF3F7FA8";   // rally
         public const string Pit = Race, Penalty = Quali, Tyres = Practice, Invalid = "#CCB71C1C", Contact = "#CC5D4037", Unknown = "#CC424242";
     }
 }

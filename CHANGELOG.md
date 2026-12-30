@@ -3,6 +3,25 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 5.0.0
+
+- **Assetto Corsa Rally arrive dans TeamPace.** Le choix du jeu est en haut à gauche, et suit le jeu que
+  vous lancez. Les données des deux jeux restent séparées, chez vous comme dans le dossier d'équipe.
+  - **Records** : le meilleur temps de chacun par spéciale et par catégorie, avec la voiture, l'écart et
+    le nombre de passages. Filtres par catégorie et par surface.
+  - **Bilan et activité** : passages, spéciales, kilomètres, temps de roulage, passages sans pénalité, et
+    les heures par semaine.
+  - **Historique** : une ligne par session. Double-clic : le résumé, secteur par secteur, face aux autres
+    pilotes, et tous les passages terminés.
+  - **Spéciales maison** : elles apparaissent dans les records. Elles se comparent entre pilotes quand
+    leur nom finit par une version officielle (V1, V2…) ; chaque version a ses propres records.
+  - Tout est lu dans la sauvegarde du jeu, sans jamais la modifier, à chaque arrivée. Elle ne garde que
+    les 10 dernières sessions : laissez SimHub ouvert pendant que vous roulez pour ne rien perdre.
+  - Les records battus par l'équipe arrivent sous la cloche, comme pour Le Mans Ultimate.
+- **Rien ne change pour Le Mans Ultimate.** Sans Assetto Corsa Rally sur le PC ni dans l'équipe, le choix
+  du jeu n'apparaît pas.
+- Pour se comparer en rallye, chaque pilote doit avoir la version 5.0.0.
+
 ## 4.14.0
 
 - **Tout le plugin suit désormais la même charte** : mêmes couleurs pour les mêmes sens, sept tailles de

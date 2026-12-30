@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace User.TeamPace
@@ -29,7 +28,7 @@ namespace User.TeamPace
     public static class LmuTeamSync
     {
         private const string Extension = ".lmu.db";
-        private static int _exporting;
+        private static readonly HashSet<string> Exporting = new HashSet<string>();   // the kinds of file being written
 
         private static string LocalTeamDir
         {
@@ -41,10 +40,7 @@ namespace User.TeamPace
             }
         }
 
-        private static string OwnFileName
-        {
-            get { return Sanitize(LmuSessionStore.PlayerName) + Extension; }
-        }
+        private static string OwnFileName(string extension) { return Sanitize(LmuSessionStore.PlayerName) + extension; }
 
         /// <summary>Why the team folder cannot be used, or null.</summary>
         public static string Problem { get; private set; }
@@ -104,15 +100,24 @@ namespace User.TeamPace
         /// <summary>Publishes the own database. Returns an error message, or null on success.</summary>
         public static string Export()
         {
-            if (!IsConfigured) return "Dossier d'équipe ou nom de joueur non configuré";
-            if (Interlocked.Exchange(ref _exporting, 1) == 1) return null;
-            try
+            return Publish(Extension, tmp =>
             {
-                var dest = Path.Combine(LmuSessionStore.TeamFolder, OwnFileName);
-                // Write next to the target then swap, so the sync client never uploads a half file
-                var tmp = dest + ".tmp";
                 LmuSessionStore.CopyOwnDatabase(tmp);
                 if (!OverlaySettings.Current.ShareHeart) LmuSessionStore.StripHeartRate(tmp);   // kept on this PC only
+            });
+        }
+
+        /// <summary>Puts a file of the player in the team folder; each game has its extension.</summary>
+        public static string Publish(string extension, Action<string> write)
+        {
+            if (!IsConfigured) return "Dossier d'équipe ou nom de joueur non configuré";
+            lock (Exporting) if (!Exporting.Add(extension)) return null;
+            try
+            {
+                var dest = Path.Combine(LmuSessionStore.TeamFolder, OwnFileName(extension));
+                // Write next to the target then swap, so the sync client never uploads a half file
+                var tmp = dest + ".tmp";
+                write(tmp);
                 if (!File.Exists(dest)) { File.Move(tmp, dest); return null; }
                 try { File.Replace(tmp, dest, null); }
                 catch (IOException)
@@ -128,24 +133,26 @@ namespace User.TeamPace
                 SimHub.Logging.Current.Warn(string.Format("[LmuTeamSync] Export error: {0}", ex.Message));
                 return ex.Message;
             }
-            finally { Interlocked.Exchange(ref _exporting, 0); }
+            finally { lock (Exporting) Exporting.Remove(extension); }
         }
 
         // ─── Import ───────────────────────────────────────────────────────────
 
         /// <summary>Refreshes local copies of teammates' files that changed in the team folder.</summary>
-        public static int PullTeammates()
+        public static int PullTeammates() { return Pull(Extension); }
+
+        public static int Pull(string extension)
         {
             if (!IsConfigured) return 0;
             int updated = 0;
             string[] files;
-            try { files = Directory.GetFiles(LmuSessionStore.TeamFolder, "*" + Extension); }
+            try { files = Directory.GetFiles(LmuSessionStore.TeamFolder, "*" + extension); }
             catch { return 0; }
 
             foreach (var src in files)
             {
                 var name = Path.GetFileName(src);
-                if (string.Equals(name, OwnFileName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(name, OwnFileName(extension), StringComparison.OrdinalIgnoreCase)) continue;
 
                 var local = Path.Combine(LocalTeamDir, name);
                 try
@@ -177,7 +184,9 @@ namespace User.TeamPace
         }
 
         /// <summary>Own database first, then every teammate copy available locally.</summary>
-        public static List<TeamDriver> GetDrivers()
+        public static List<TeamDriver> GetDrivers() { return GetDrivers(Extension); }
+
+        public static List<TeamDriver> GetDrivers(string extension)
         {
             var list = new List<TeamDriver>
             {
@@ -186,9 +195,9 @@ namespace User.TeamPace
             };
             if (string.IsNullOrEmpty(LmuSessionStore.OwnDbPath)) return list;
 
-            foreach (var file in Directory.GetFiles(LocalTeamDir, "*" + Extension))
+            foreach (var file in Directory.GetFiles(LocalTeamDir, "*" + extension))
             {
-                if (string.Equals(Path.GetFileName(file), OwnFileName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(Path.GetFileName(file), OwnFileName(extension), StringComparison.OrdinalIgnoreCase))
                     continue;
                 var name = LmuSessionStore.ReadPlayerName(file);
                 if (string.IsNullOrEmpty(name)) continue;

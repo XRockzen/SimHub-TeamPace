@@ -16,6 +16,7 @@ namespace User.TeamPace
         public string   ClassLabel    { get; set; }
         public string   SessionFileId { get; set; }   // open the session analysis
         public string   DriverKey     { get; set; }   // whose session (null = own)
+        public string   Game          { get; set; }   // null = LMU
         public bool     Read          { get; set; }
         public bool     Toasted       { get; set; }
     }
@@ -315,6 +316,85 @@ namespace User.TeamPace
             var map = new Dictionary<string, LmuCircuitBestRow>();
             foreach (var r in CareerStats.BuildCircuitRows(sessions)) if (r.BestTicks > 0) map[r.Key] = r;
             return map;
+        }
+
+        // ─── Rally ────────────────────────────────────────────────────────────
+
+        /// <summary>The same news for the rally stages: only between times which are compared.</summary>
+        public static void CheckRally()
+        {
+            if (_path == null || string.IsNullOrEmpty(RallyStore.OwnDbPath)) return;
+            var drivers = RallySync.GetDrivers();
+            var all = drivers.ConvertAll(d => RallyBests(d.DbPath));
+            var news = new List<TeamNotification>();
+            lock (Lock)
+            {
+                try
+                {
+                    using (var db = Open())
+                    {
+                        var states = db.GetCollection<NotificationState>("notification_state");
+                        for (int i = 0; i < drivers.Count; i++)
+                        {
+                            var id = i == 0 ? "me" + RallySync.Extension : Path.GetFileName(drivers[i].DbPath);
+                            var state = states.FindById(id);
+                            // The first check of a driver only records the current state
+                            if (state != null)
+                            {
+                                var before = state.BestMap();
+                                foreach (var kv in all[i]) { long prev; RallyNews(news, drivers, all, i, kv.Value, before.TryGetValue(kv.Key, out prev) ? prev : 0); }
+                            }
+                            var bests = new List<BestEntry>();
+                            foreach (var kv in all[i]) bests.Add(new BestEntry { Key = kv.Key, Ticks = kv.Value.Run.TotalMs });
+                            states.Upsert(new NotificationState { Id = id, Bests = bests, Sessions = new List<string>() });
+                        }
+                    }
+                }
+                catch (Exception ex) { Warn("rally check", ex); return; }
+            }
+            Add(news);
+        }
+
+        private static Dictionary<string, RallyBest> RallyBests(string dbPath)
+        {
+            var map = new Dictionary<string, RallyBest>();
+            foreach (var b in RallyRules.Bests(RallyStore.Sessions(dbPath))) if (b.Stage.Comparable) map[b.Key] = b;
+            return map;
+        }
+
+        private static void RallyNews(List<TeamNotification> news, List<TeamDriver> drivers, List<Dictionary<string, RallyBest>> all, int who, RallyBest b, long before)
+        {
+            int now = b.Run.TotalMs;
+            if (before > 0 && now >= before) return;
+            var what = b.Stage.Title + " · " + RallyCategoryStyle.GetShortName(b.ClassId);
+            Func<long, string> gap = ms => Gap(TimeSpan.FromMilliseconds(ms).Ticks);
+            string kind, title, detail;
+            if (who == 0)
+            {
+                // A record taken back from a teammate
+                int beaten = -1;
+                for (int i = 1; i < drivers.Count && before > 0; i++) { RallyBest t; if (all[i].TryGetValue(b.Key, out t) && now < t.Run.TotalMs && before >= t.Run.TotalMs) beaten = i; }
+                if (beaten < 0) return;
+                kind = "retaken"; title = "Vous avez repris le record de " + what;
+                detail = string.Format("{0}, {1} devant {2}", RallyUi.Time(now), gap(all[beaten][b.Key].Run.TotalMs - now), drivers[beaten].Name);
+            }
+            else
+            {
+                RallyBest mine;
+                bool have = all[0].TryGetValue(b.Key, out mine);
+                if (have && now < mine.Run.TotalMs && (before == 0 || before >= mine.Run.TotalMs))
+                {
+                    kind = "record"; title = string.Format("{0} a battu votre record : {1}", drivers[who].Name, what);
+                    detail = string.Format("{0}, {1} de mieux que vous", RallyUi.Time(now), gap(mine.Run.TotalMs - now));
+                }
+                else if (before > 0)
+                {
+                    kind = "improved"; title = string.Format("{0} a amélioré son record : {1}", drivers[who].Name, what);
+                    detail = string.Format("{0} (−{1})", RallyUi.Time(now), gap(before - now));
+                }
+                else return;
+            }
+            news.Add(new TeamNotification { Kind = kind, Title = title, Detail = detail, Game = Games.Rally, SessionFileId = b.Session.Id, DriverKey = drivers[who].DbPath, ClassLabel = b.ClassId });
         }
 
         private static string Gap(long ticks) { return Fmt.Seconds(TimeSpan.FromTicks(ticks)); }

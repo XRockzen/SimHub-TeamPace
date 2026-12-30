@@ -71,6 +71,7 @@ namespace User.TeamPace
             NotificationService.Init(dataDir);
             StrategyEngine.Init(dataDir);
             OverlayService.Init(dataDir);
+            RallyStore.Init(dataDir);
 
             // Wheel buttons for the overlay (SimHub › Controls and events)
             this.AddAction("Overlay.PageSuivante", (a, b) => OverlayService.NextPage(1), (a, b) => { });
@@ -103,6 +104,11 @@ namespace User.TeamPace
 
             // LMU XML import (background, does not block plugin startup)
             Task.Run(() => StartLmuImport());
+            Task.Run(() =>
+            {
+                try { RallySync.Start(dataPath); }
+                catch (Exception ex) { SimHub.Logging.Current.Warn("[TeamPace] Rally: " + ex); }
+            });
 
             PluginUpdater.CleanupPrevious();
             PluginUpdater.CheckInBackground();
@@ -126,6 +132,9 @@ namespace User.TeamPace
                 try { OverlayService.Update(data); }
                 catch (Exception ex) { if (!_overlayFailed) { _overlayFailed = true; SimHub.Logging.Current.Error("[TeamPace] Overlay: " + ex); } }
             }
+
+            if (data.GameRunning) Games.Follow(data.GameName);
+            if (data.GameRunning && data.GameName == RallySync.GameName) RallySync.Follow(data);
 
             if (IsLoading || data.NewData == null) return;
 
@@ -207,6 +216,7 @@ namespace User.TeamPace
         public void End(PluginManager pluginManager)
         {
             LmuXmlParser.StopWatcher();
+            RallySync.Stop();
             OverlayService.Shutdown();
             if (_teamWatch != null) _teamWatch.Dispose();
             LmuTeamSync.Export();

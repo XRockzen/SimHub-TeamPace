@@ -99,7 +99,7 @@ namespace User.TeamPace
                 items.Add(new Item { Value = v, Text = Name(circuit) + (bar < 0 ? "" : "  ·  " + v.Substring(bar + 1)), Flag = FlagOf(circuit) });
             }
             items.Sort((a, b) => string.Compare(a.Text, b.Text, StringComparison.CurrentCultureIgnoreCase));
-            box.ItemTemplate = Template();
+            box.ItemTemplate = Template(true);
             box.MaxDropDownHeight = 460;
             box.Items.Clear();
             if (all != null) box.Items.Add(new Item { Text = all });
@@ -115,7 +115,7 @@ namespace User.TeamPace
             box.SelectedIndex = box.Items.Count > 0 && ((Item)box.Items[0]).Value == null ? 0 : -1;
         }
 
-        private static DataTemplate Template()
+        internal static DataTemplate Template(bool outlines)
         {
             var line = new FrameworkElementFactory(typeof(StackPanel));
             line.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
@@ -130,7 +130,7 @@ namespace User.TeamPace
             text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
             line.AppendChild(image);
             line.AppendChild(text);
-            line.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler(PreviewInList));
+            if (outlines) line.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler(PreviewInList));
             var t = new DataTemplate { VisualTree = line };
             // "Tous les circuits" has no flag, and no room kept for it
             var none = new DataTrigger { Binding = new Binding("Value"), Value = null };
@@ -161,14 +161,20 @@ namespace User.TeamPace
         public static ImageSource FlagOf(string full)
         {
             var k = Find(full);
-            if (k == null) return null;
+            return k != null ? Flag(k[2]) : null;
+        }
+
+        /// <summary>The flag of a country, "HOME" for the sign of a home-made stage, null for none.</summary>
+        public static ImageSource Flag(string country)
+        {
+            if (country == null) return null;
             ImageSource flag;
-            if (_flags.TryGetValue(k[2], out flag)) return flag;
+            if (_flags.TryGetValue(country, out flag)) return flag;
             var d = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 18, 12)) };
-            Draw(d, k[2]);
+            Draw(d, country);
             flag = new DrawingImage(d);
             flag.Freeze();
-            return _flags[k[2]] = flag;
+            return _flags[country] = flag;
         }
 
         public static Image FlagImage(string full)
@@ -194,6 +200,13 @@ namespace User.TeamPace
                     Shape(d, "#3C3B6E", "M0,0H8V6.86H0Z");
                     for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) Disc(d, "#FFFFFF", 1.6 + x * 2.4, 1.3 + y * 2.1, 0.5);
                     break;
+                case "MC": Bands(d, true, "#CE1126", "#FFFFFF"); break;
+                case "SE": Shape(d, "#006AA7", "M0,0H18V12H0Z"); Shape(d, "#FECC02", "M5,0H7.4V12H5Z M0,4.8H18V7.2H0Z"); break;
+                case "GR":
+                    Bands(d, true, "#0D5EAF", "#FFFFFF", "#0D5EAF", "#FFFFFF", "#0D5EAF", "#FFFFFF", "#0D5EAF", "#FFFFFF", "#0D5EAF");
+                    Shape(d, "#0D5EAF", "M0,0H6.67V6.67H0Z"); Shape(d, "#FFFFFF", "M2.67,0H4V6.67H2.67Z M0,2.67H6.67V4H0Z");
+                    break;
+                case "HOME": Shape(d, "#00000000", "M0,0H18V12H0Z"); Shape(d, "#A6FFFFFF", "M9,0.5L16,6.3H14V11.5H10.5V8H7.5V11.5H4V6.3H2Z"); break;
                 case "GB":
                     Shape(d, "#012169", "M0,0H18V12H0Z");
                     Shape(d, "#FFFFFF", "M0,0L2.4,0L18,10.4L18,12L15.6,12L0,1.6Z M18,0L15.6,0L0,10.4L0,12L2.4,12L18,1.6Z M7,0H11V12H7Z M0,4H18V8H0Z");
