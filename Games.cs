@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace User.TeamPace
 {
     /// <summary>
     /// The games TeamPace follows. Each has its own database, team files, drivers and pages: only one
-    /// is shown at a time. The list is hidden while a single game has something to show.
+    /// is shown at a time. The choice is hidden while a single game has something to show.
     /// </summary>
     internal static class Games
     {
@@ -13,11 +18,27 @@ namespace User.TeamPace
 
         public class Game
         {
-            public string Id, Name;
-            public override string ToString() { return Name; }
+            public string Id, Name, Short;
+            public int SteamId;
+
+            private bool _looked;
+            private ImageSource _icon;
+
+            /// <summary>The icon Steam installed for the game on this PC; null when the game is not there.</summary>
+            public ImageSource Icon
+            {
+                get
+                {
+                    if (!_looked) { _looked = true; _icon = ReadIcon(SteamId); }
+                    return _icon;
+                }
+            }
         }
 
-        private static readonly Game[] All = { new Game { Id = Lmu, Name = "LMU" }, new Game { Id = Rally, Name = "AC Rally" } };
+        private static readonly Game[] All = { 
+            new Game { Id = Lmu,   Name = "Le Mans Ultimate",    Short = "LMU", SteamId = 2399420 },
+            new Game { Id = Rally, Name = "Assetto Corsa Rally", Short = "ACR", SteamId = 3917090 }
+        };
 
         private static string _current;
         private static string _running;
@@ -37,6 +58,28 @@ namespace User.TeamPace
             foreach (var g in All) if (g.Id == Rally ? rally : lmu) list.Add(g);
             if (!list.Exists(g => g.Id == Current)) _current = list[0].Id;
             return list;
+        }
+
+        // The logos belong to the games: read from this PC, never shipped with the plugin
+        private static ImageSource ReadIcon(int steamId)
+        {
+            try
+            {
+                string path;
+                using (var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App " + steamId))
+                    path = key == null ? null : key.GetValue("DisplayIcon") as string;
+                if (path == null || !File.Exists(path)) return null;
+                using (var f = File.OpenRead(path))
+                {
+                    var frames = BitmapDecoder.Create(f, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.OrderBy(x => x.PixelWidth).ThenBy(x => x.Format.BitsPerPixel).ToList();
+                    int width = (frames.Find(x => x.PixelWidth >= 48) ?? frames.Last()).PixelWidth;
+                    var frame = frames.Last(x => x.PixelWidth == width);
+                    if (frame.CanFreeze) frame.Freeze();
+                    return frame;
+                }
+            }
+            catch (Exception ex) { RallyStore.Warn("icon", ex); return null; }
         }
 
         public static void Choose(string id)

@@ -139,17 +139,14 @@ namespace User.TeamPace
 
         // ═══ Game ═════════════════════════════════════════════════════════════
 
-        private bool _populatingGames;
 
         /// <summary>The list of games, hidden while there is one only, and what each game has: tabs and settings.</summary>
         private void RefreshGames()
         {
-            _populatingGames = true;
             var games = Games.Available();
-            CmbGame.ItemsSource = games;
-            CmbGame.SelectedIndex = games.FindIndex(g => g.Id == Games.Current);
-            CmbGame.Visibility = games.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-            _populatingGames = false;
+            GameButtons.Children.Clear();
+            foreach (var g in games) GameButtons.Children.Add(BuildGameButton(g));
+            GameBar.Visibility = games.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             ColumnsHost.Tag = Games.Current;
 
             var lmu = Games.IsRally ? Visibility.Collapsed : Visibility.Visible;
@@ -168,12 +165,44 @@ namespace User.TeamPace
             OpenTab(Screen.Career, "Carrière");
         }
 
-        private void CmbGame_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void TopBar_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.WidthChanged) FitTopBar(); }
+
+        /// <summary>Too narrow for every driver: the buttons on the right keep their symbol only.</summary>
+        private void FitTopBar()
         {
-            var g = CmbGame.SelectedItem as Games.Game;
-            if (_populatingGames || g == null || g.Id == Games.Current) return;
-            Games.Choose(g.Id);
-            ShowGame();
+            if (TopBar.ActualWidth <= 0) return;
+            for (int step = 0; step < 2; step++)
+            {
+                bool tight = step == 1;
+                BtnUpdateAll.Content = tight ? "⟳" : "⟳ Tout mettre à jour";
+                BtnSettings.Content = tight ? "⚙" : SettingsPanel.Visibility == Visibility.Visible ? "⚙ Masquer les réglages" : "⚙ Réglages";
+                LblDrivers.Visibility = tight ? Visibility.Collapsed : Visibility.Visible;
+                CmbAddDriver.Width = tight ? 145 : 165;
+                TopBar.UpdateLayout();
+                double need = 0;   // of the children: the panel's own size is cut to the room it was given
+                foreach (UIElement el in TopLeft.Children) need += el.DesiredSize.Width;
+                if (need + TopRight.DesiredSize.Width <= TopBar.ActualWidth) break;
+            }
+        }
+
+        /// <summary>A game as a tab: its icon, or its initials when it is not installed here.</summary>
+        private Button BuildGameButton(Games.Game g)
+        {
+            bool active = g.Id == Games.Current;
+            var b = new Button { Style = (Style)FindResource("TabBtn"), Padding = new Thickness(7, 4, 7, 3), ToolTip = g.Name, Tag = g.Id };
+            System.Windows.Automation.AutomationProperties.SetName(b, g.Name);
+            if (g.Icon != null)
+            {
+                var img = new Image { Source = g.Icon, Width = 26, Height = 26, Opacity = active ? 1 : 0.4 };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                b.MouseEnter += (s, e) => img.Opacity = 1;
+                b.MouseLeave += (s, e) => img.Opacity = active ? 1 : 0.4;
+                b.Content = img;
+            }
+            else b.Content = new TextBlock { Text = g.Short, FontSize = 14, FontWeight = FontWeights.SemiBold, Height = 26, Padding = new Thickness(0, 3, 0, 0) };
+            SetTabActive(b, active);
+            b.Click += (s, e) => { if (g.Id == Games.Current) return; Games.Choose(g.Id); ShowGame(); };
+            return b;
         }
 
         private void OnGameFollowed() { Dispatcher.BeginInvoke(new Action(ShowGame)); }
@@ -266,6 +295,7 @@ namespace User.TeamPace
             CmbAddDriver.IsEnabled = choices.Count > 1 && Keys.Count < DriverView.MaxDrivers;
             // Everyone is already there: nothing to choose (alone, it stays to show that it exists)
             CmbAddDriver.Visibility = CmbAddDriver.IsEnabled || available.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
+            FitTopBar();
             _populatingDrivers = false;
         }
 
@@ -383,7 +413,7 @@ namespace User.TeamPace
         private void SetSettingsOpen(bool open)
         {
             SettingsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            BtnSettings.Content = open ? "⚙ Masquer les réglages" : "⚙ Réglages";
+            FitTopBar();
         }
 
         /// <summary>Page title, subtitle, optional category badge and clickable breadcrumb.</summary>

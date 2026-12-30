@@ -548,7 +548,7 @@ Le cardio est **partagé avec l'équipe** comme le reste de vos données ; l'int
 
 ![Records par spéciale](docs/images/28-rallye-records.png)
 
-Le jeu se choisit **en haut à gauche** ; TeamPace passe aussi tout seul sur celui que vous lancez. Les
+Le jeu se choisit par son logo, **en haut à gauche** ; TeamPace passe aussi tout seul sur celui que vous lancez. Les
 données des deux jeux ne se mélangent jamais. Le choix n'apparaît que si Assetto Corsa Rally est sur
 votre PC ou chez un coéquipier.
 

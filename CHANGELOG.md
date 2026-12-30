@@ -3,6 +3,13 @@
 Chaque version est publiée dans les [releases](../../releases) et proposée automatiquement dans
 TeamPace par le bandeau de mise à jour.
 
+## 5.0.1
+
+- **Le choix du jeu se fait par les logos**, en haut à gauche, à la place de la liste. Ce sont les icônes
+  des jeux installés sur votre PC ; sans le jeu, ses initiales.
+- **Fenêtre étroite** : « Tout mettre à jour » et « Réglages » se réduisent à leur symbole quand la place
+  manque, pour ne plus cacher le dernier pilote.
+
 ## 5.0.0
 
 - **Assetto Corsa Rally arrive dans TeamPace.** Le choix du jeu est en haut à gauche, et suit le jeu que

@@ -56,8 +56,8 @@
 
         <!-- ═══ Barre supérieure : onglets · pilotes · cloche · mise à jour · réglages ═══ -->
         <Border Grid.Row="1" Background="{StaticResource Panel}" CornerRadius="8" Padding="8,6,10,0" Margin="0,0,0,8">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+            <DockPanel x:Name="TopBar" SizeChanged="TopBar_SizeChanged">
+                <StackPanel x:Name="TopRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
                     <Button x:Name="BtnBell" Style="{StaticResource NavBtn}" Click="BtnBell_Click" Margin="0,0,6,0" Padding="8,4"
                             ToolTip="Nouveautés de l'équipe">
                         <Grid>
@@ -75,9 +75,11 @@
                     <Button x:Name="BtnSettings" Style="{StaticResource NavBtn}" Click="BtnSettings_Click"
                             ToolTip="Nom de joueur, dossier des résultats LMU, dossier d'équipe">⚙ Réglages</Button>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <ComboBox x:Name="CmbGame" Width="96" Height="26" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,6"
-                              SelectionChanged="CmbGame_SelectionChanged" ToolTip="Le jeu affiché"/>
+                <StackPanel x:Name="TopLeft" Orientation="Horizontal">
+                    <StackPanel x:Name="GameBar" Orientation="Horizontal">
+                        <StackPanel x:Name="GameButtons" Orientation="Horizontal"/>
+                        <Rectangle Width="1" Fill="{StaticResource HeaderBg}" Margin="8,4,8,10"/>
+                    </StackPanel>
                     <Button x:Name="BtnTabCareer"   Style="{StaticResource TabBtn}" Click="BtnTabCareer_Click"
                             ToolTip="Vos records face à ceux des coéquipiers, circuit par circuit">Carrière</Button>
                     <Button x:Name="BtnTabHistory"  Style="{StaticResource TabBtn}" Click="BtnTabHistory_Click"
@@ -87,7 +89,7 @@
                     <Button x:Name="BtnTabOverlay" Style="{StaticResource TabBtn}" Click="BtnTabOverlay_Click"
                             ToolTip="L'overlay en course : télémétrie et fantôme, coaching, stratégie, plan de travail">Overlay</Button>
                     <Rectangle Width="1" Fill="{StaticResource HeaderBg}" Margin="14,4,14,10"/>
-                    <TextBlock Text="Pilotes" Style="{StaticResource FieldLbl}" Margin="0,0,10,6"/>
+                    <TextBlock x:Name="LblDrivers" Text="Pilotes" Style="{StaticResource FieldLbl}" Margin="0,0,10,6"/>
                     <StackPanel x:Name="DriverChips" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6"/>
                     <ComboBox x:Name="CmbAddDriver" Width="165" Height="26" FontSize="12" VerticalAlignment="Center"
                               Margin="0,0,0,6" SelectionChanged="CmbAddDriver_SelectionChanged"
